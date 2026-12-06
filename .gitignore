@@ -10,3 +10,6 @@ dist/
 *.pem
 *.log
 .DS_Store
+
+# 文章草稿：用户本人发布前不入公开仓库
+docs/article/
