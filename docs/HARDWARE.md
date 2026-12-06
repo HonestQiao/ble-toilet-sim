@@ -91,8 +91,9 @@ hciconfig -a
 BlueZ / bless 默认把 `Complete Local Name` 放在 **scan response** 里。
 只做广播扫描、不发起 scan request 的简易扫描器会**看不到名字**。
 
-本项目保留了一条 Linux 专属路径：经内核 MGMT 接口再注册一个
-"名字直接内嵌 ADV 包本体"的广告实例，与 bless 的广播并存。
+本项目保留了一条 Linux 专属路径：先停用 bless/BlueZ 广播，再经内核 MGMT 接口
+注册一个"名字直接内嵌 ADV 包本体"的广告实例，由它单独承载广播
+（两套广播并存时，BlueZ 已设置的 ADV 数据可能覆盖 MGMT 实例的数据）。
 
 ```bash
 # 需要 root 或 CAP_NET_ADMIN
@@ -103,7 +104,10 @@ sudo setcap cap_net_admin+ep ./.venv/bin/python
 ./.venv/bin/python -m toilet_sim --mgmt-adv
 ```
 
-失败不致命：主广播仍由 bless 正常提供，日志会记录原因。
+⚠️ **大多数场景不需要这个参数**：macOS / 手机 / Chrome 都做主动扫描，名字在
+scan response 里也能读到。只有在"只被动扫描、从不发 scan request"的简易扫描器上
+才值得开启。开启后如果 MGMT 注册失败，BlueZ 广播已经被停掉，**设备会完全不广播**——
+日志会记录原因，去掉 `--mgmt-adv` 即可恢复。ED-CLAWBOX 上实测默认广播即可。
 macOS 的 CoreBluetooth 没有这个能力，名字固定走 scan response。
 
 ---
@@ -149,7 +153,9 @@ ssh -L 8080:localhost:8080 <用户名>@<设备IP>
 |---|---|
 | `No adapter` 反复重试 | `rfkill list` 看是否被屏蔽；`bluetoothctl power on`；确认适配器名 |
 | `Address already in use` | 上一次进程没退干净：`pkill -f toilet_sim` |
-| 扫描器看不到设备名 | 名字在 scan response 里；用 `--mgmt-adv`（Linux）或换支持 scan request 的扫描器 |
+| 扫描器看不到设备名 | 先用主动扫描（macOS / 手机 / Chrome 都支持）；仍不行再考虑 `--mgmt-adv`（Linux） |
+| 设备完全不广播，但 `btmgmt info` 显示 `advertising` | 曾执行过 `btmgmt advertising on`，留下 MGMT 残留状态，BlueZ 注册广告时会跳过 Enable：`sudo systemctl restart bluetooth` 后重启模拟器 |
+| 加了 `--mgmt-adv` 后完全不广播 | BlueZ 广播已停但 MGMT 注册失败；看日志，去掉该参数即恢复默认广播 |
 | 手机/PC 连不上 | 距离、2.4G 干扰、适配器被其他进程占用（`bluetoothctl` 交互是否还连着） |
 | 中心断开后设备消失 | BlueZ 连接后可能释放广播实例；模拟器已内置轮询补挂，日志会打印"广播丢失，重新注册" |
 | `--mgmt-adv` 报权限不足 | 用 `sudo` 或 `setcap cap_net_admin+ep` |

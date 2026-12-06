@@ -282,17 +282,23 @@ ble-toilet-sim/
 1. **bless 必须注册 `write_request_func`**，否则收到写请求直接崩溃。
 2. **BlueZ 在中心断开后会静默释放广播实例**，bless 不会自动恢复 →
    模拟器每秒轮询 `bluetoothctl devices Connected`，检测到掉线后补挂广告。
-3. **设备名默认在 scan response 里**，不做 scan request 的扫描器看不到 →
-   保留 Linux MGMT 路径把名字塞进 ADV 包本体（`--mgmt-adv`）。
-4. **Linux 6.12 删除了 `/sys/class/bluetooth/hciN/address`** →
+3. **设备名默认在 scan response 里**，只做被动扫描的简易扫描器看不到 →
+   Linux 下可选 `--mgmt-adv`：先停 BlueZ 广播，再由 MGMT 实例把名字塞进
+   ADV 包本体。主动扫描（macOS / 手机 / Chrome）不需要它。
+4. **`btmgmt advertising on` 会留下残留状态**：之后 BlueZ 注册广告时只下发
+   参数与数据、**跳过 Enable**，设备静默不广播 →
+   `sudo systemctl restart bluetooth` 后重启模拟器即可恢复。
+5. **Linux 6.12 删除了 `/sys/class/bluetooth/hciN/address`** →
    MAC 读取改为 sysfs → BlueZ D-Bus → `bluetoothctl show` → `hciconfig` 多级兜底。
-5. **多适配器机器上 bless 的 `"hci"` 子串匹配会绑错适配器** →
+6. **多适配器机器上 bless 的 `"hci"` 子串匹配会绑错适配器** →
    必须显式 `--adapter`。
-6. **macOS 从 ssh 启动拿不到蓝牙权限**（TCC）→ 必须本地终端启动。
-7. **Web Bluetooth 只认 secure context**（`https://` 或 `localhost`）→
+7. **macOS 从 ssh 启动拿不到蓝牙权限**（TCC）→ 必须本地终端启动。
+8. **Web Bluetooth 只认 secure context**（`https://` 或 `localhost`）→
    PC 演示用 SSH 隧道，避免证书；手机访问再走自签 HTTPS。
-8. **全量帧没有长度字节**，很多解析器习惯性地按 `len` 读，会整体错位 →
+9. **全量帧没有长度字节**，很多解析器习惯性地按 `len` 读，会整体错位 →
    方向 + `start/count` 才是唯一依据。
+10. **macOS 的扫描结果里 `device.name` 可能是系统缓存名**，真实广播名在
+    `adv.local_name` → 扫描匹配要两者都看，或直接匹配服务 UUID。
 
 ---
 
