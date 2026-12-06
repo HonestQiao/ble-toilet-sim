@@ -268,7 +268,7 @@ ble-toilet-sim/
 ├── web/client.html       H5 演示端（Web Bluetooth）
 ├── tools/                自检脚本 / 证书 / 界面图合成
 ├── examples/host_demo.py 最小主机端
-├── tests/                268 个测试，覆盖率 ~93%
+├── tests/                272 个测试，覆盖率 ~93%
 └── docs/                 协议、硬件、素材、文章
 ```
 
