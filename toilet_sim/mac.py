@@ -79,7 +79,7 @@ def _mac_from_bluetoothctl(hint: str) -> str | None:
     """Linux：bluetoothctl show（走 D-Bus，免 python-dbus 依赖）。"""
     try:
         out = subprocess.run(
-            ["bluetoothctl", "show"], capture_output=True, text=True, timeout=5
+            ["bluetoothctl", "show"], capture_output=True, text=True, errors="replace", timeout=5
         ).stdout
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -91,7 +91,7 @@ def _mac_from_hciconfig(hint: str) -> str | None:
     """Linux 兜底：hciconfig -a 解析 BD Address，按适配器名排序取首个。"""
     try:
         out = subprocess.run(
-            ["hciconfig", "-a"], capture_output=True, text=True, timeout=5
+            ["hciconfig", "-a"], capture_output=True, text=True, errors="replace", timeout=5
         ).stdout
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -110,7 +110,7 @@ def _mac_from_system_profiler() -> str | None:
     try:
         out = subprocess.run(
             ["system_profiler", "SPBluetoothDataType", "-detailLevel", "mini"],
-            capture_output=True, text=True, timeout=15,
+            capture_output=True, text=True, errors="replace", timeout=15,
         ).stdout
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -123,7 +123,7 @@ def _mac_from_ioreg() -> str | None:
     try:
         out = subprocess.run(
             ["ioreg", "-l", "-w0"],
-            capture_output=True, text=True, timeout=15,
+            capture_output=True, text=True, errors="replace", timeout=15,
         ).stdout
     except (OSError, subprocess.TimeoutExpired):
         return None

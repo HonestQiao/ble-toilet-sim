@@ -187,7 +187,7 @@ class GattServer:
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.DEVNULL)
             stdout, _ = await asyncio.wait_for(process.communicate(), timeout=3.0)
-            lines = [line for line in stdout.decode().splitlines() if line.strip()]
+            lines = [line for line in stdout.decode("utf-8", "replace").splitlines() if line.strip()]
             if not lines:
                 return False, None
             parts = lines[0].split(None, 2)

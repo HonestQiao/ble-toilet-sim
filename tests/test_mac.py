@@ -144,3 +144,22 @@ class TestDarwinSources:
             raise OSError("missing")
         monkeypatch.setattr(mac.subprocess, "run", boom)
         assert getattr(mac, func)() is None
+
+
+@pytest.mark.parametrize("func", [
+    "_mac_from_bluetoothctl", "_mac_from_hciconfig",
+    "_mac_from_system_profiler", "_mac_from_ioreg",
+])
+def test_subprocess_decoding_tolerates_non_utf8(monkeypatch, func):
+    """CI 的 macOS runner 上 system_profiler 可能输出非 UTF-8 字节。"""
+    captured = {}
+
+    def fake_run(*args, **kwargs):
+        captured.update(kwargs)
+        return _fake_run("")
+
+    monkeypatch.setattr(mac.subprocess, "run", fake_run)
+    call_args = () if func in ("_mac_from_system_profiler", "_mac_from_ioreg") else ("hci0",)
+    assert getattr(mac, func)(*call_args) is None
+    assert captured["text"] is True
+    assert captured["errors"] == "replace"

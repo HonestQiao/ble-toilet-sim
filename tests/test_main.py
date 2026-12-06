@@ -30,6 +30,7 @@ def _invoke(monkeypatch, argv):
     FakeSim.created.clear()
     monkeypatch.setattr(sys, "argv", ["toilet_sim", *argv])
     monkeypatch.setattr(cli, "Simulator", FakeSim)
+    monkeypatch.setattr(cli, "default_advertise_name", lambda: "JJZD:TEST")
     return cli.main()
 
 
@@ -76,4 +77,5 @@ def test_keyboard_interrupt_exits_cleanly(monkeypatch):
     monkeypatch.setattr(sys, "argv", ["toilet_sim", "--no-ble", "--web-port", "0",
                                       "--no-log-file"])
     monkeypatch.setattr(cli, "Simulator", InterruptingSim)
+    monkeypatch.setattr(cli, "default_advertise_name", lambda: "JJZD:TEST")
     assert cli.main() == 0
