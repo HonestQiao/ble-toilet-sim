@@ -1,0 +1,1167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>净界之巅 · 语音控制演示台</title>
+<style>
+:root {
+  --bg: #0F1419;
+  --panel: #151C24;
+  --panel2: #1B2530;
+  --line: #243040;
+  --accent: #3BA9F4;
+  --text: #E8EEF4;
+  --muted: #8A98A8;
+  --ok: #3ED598;
+  --warn: #F5A623;
+  --err: #FF6B6B;
+  --radius: 12px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 { margin: 0; font-weight: 600; }
+code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+/* ---------- 页头 ---------- */
+
+.head {
+  padding: 20px 20px 0;
+  max-width: 1080px;
+  margin: 0 auto;
+}
+.head h1 { font-size: 22px; color: var(--accent); letter-spacing: 1px; }
+.head p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+
+/* ---------- 链路条 ---------- */
+
+.pipeline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: 1080px;
+  margin: 16px auto 0;
+  padding: 0 20px;
+}
+.stage {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 13px;
+  transition: all .25s ease;
+}
+.stage.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(59, 169, 244, .12);
+  box-shadow: 0 0 12px rgba(59, 169, 244, .25);
+}
+.stage.done { color: var(--ok); border-color: rgba(62, 213, 152, .45); }
+.arrow { color: #3D4C5B; }
+
+main {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 16px 20px 40px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 16px 16px;
+}
+.card > h2 {
+  font-size: 13px;
+  color: var(--muted);
+  letter-spacing: 2px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.card > h2 .tag {
+  font-size: 11px;
+  letter-spacing: 0;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
+/* ---------- 连接区 ---------- */
+
+.conn-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.conn-state { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.dot.on { background: var(--ok); box-shadow: 0 0 8px rgba(62, 213, 152, .8); }
+.dot.wait { background: var(--warn); }
+.dot.off { background: var(--err); }
+
+.note {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel2);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.note.warn { border-color: rgba(245, 166, 35, .5); color: #F0C070; }
+.note.err { border-color: rgba(255, 107, 107, .55); color: #FF9A9A; }
+.note.hidden { display: none; }
+
+/* ---------- 按钮 ---------- */
+
+button.btn {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--panel2);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 14px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, transform .08s ease;
+}
+button.btn:hover:not(:disabled) { border-color: var(--accent); background: #22303D; }
+button.btn:active:not(:disabled), button.btn.pressed { background: var(--accent); color: #08131C; border-color: var(--accent); transform: translateY(1px); }
+button.btn:disabled { opacity: .45; cursor: not-allowed; }
+button.btn.primary { background: var(--accent); color: #08131C; border-color: var(--accent); font-weight: 600; }
+button.btn.ghost { background: transparent; }
+
+.btn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 9px; }
+
+/* ---------- 输入区 ---------- */
+
+.input-row { display: flex; gap: 9px; }
+input.text {
+  flex: 1;
+  min-width: 0;
+  background: #0B1015;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  padding: 11px 12px;
+  font-size: 15px;
+  font-family: inherit;
+}
+input.text:focus { outline: none; border-color: var(--accent); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.chip {
+  border: 1px solid var(--line);
+  background: #10161D;
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all .15s ease;
+}
+.chip:hover { border-color: var(--accent); color: var(--text); }
+.chip:active { background: var(--accent); color: #08131C; }
+
+/* ---------- 解析结果 ---------- */
+
+.result { margin-top: 14px; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: #101820; }
+.result.hidden { display: none; }
+.result.fail { border-color: rgba(255, 107, 107, .5); }
+
+.result-label { font-size: 20px; font-weight: 600; color: var(--accent); word-break: break-word; }
+.result-label.fail { color: var(--err); }
+.result-reason { color: var(--muted); font-size: 12.5px; margin-top: 4px; }
+
+.hexbox {
+  margin-top: 10px;
+  background: #080C10;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 9px 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  letter-spacing: .5px;
+  color: #9FE0FF;
+  word-break: break-all;
+}
+.hexbox .tagline { display: block; color: var(--muted); font-size: 11px; letter-spacing: 0; margin-bottom: 3px; font-family: inherit; }
+
+.point-list { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; }
+.point {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  background: var(--panel2);
+  font-size: 12.5px;
+}
+.point b { color: var(--text); font-weight: 600; }
+.point .addr { color: var(--muted); font-family: ui-monospace, Menlo, Consolas, monospace; margin-right: 6px; }
+
+.result-actions { margin-top: 12px; display: flex; gap: 9px; align-items: center; flex-wrap: wrap; }
+
+/* ---------- 状态镜像 ---------- */
+
+.mirror-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.mirror {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel2);
+  padding: 10px 12px;
+}
+.mirror .m-name { font-size: 11.5px; color: var(--muted); letter-spacing: 1px; }
+.mirror .m-val { font-size: 19px; font-weight: 600; margin-top: 3px; word-break: break-all; }
+.mirror .m-val.hot { color: var(--accent); }
+.mirror .m-val.warn { color: var(--warn); }
+.mirror .m-val.err { color: var(--err); }
+.mirror .m-val.idle { color: var(--muted); }
+.mirror .m-raw { font-size: 11px; color: #5C6B7A; margin-top: 2px; }
+
+.mini-toilet { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+.mini-stage { position: relative; width: 130px; height: 96px; flex: none; }
+.mini-bowl {
+  position: absolute; left: 6px; bottom: 4px; width: 118px; height: 62px;
+  background: linear-gradient(180deg, #2A3745, #1A232D);
+  border: 1px solid var(--line);
+  border-radius: 12px 12px 58px 58px / 12px 12px 34px 34px;
+}
+.mini-inner { position: absolute; inset: 8px 10px 12px 10px; border-radius: 50% / 58%; background: #0A0F14; overflow: hidden; }
+.mini-ring { position: absolute; inset: 0; border-radius: 50% / 58%; border: 4px solid #2E3C4A; transition: border-color .3s; }
+.mini-ring.open { border-color: var(--accent); box-shadow: 0 0 10px rgba(59, 169, 244, .5); }
+.mini-lid {
+  position: absolute; left: 12px; bottom: 56px; width: 106px; height: 11px;
+  border-radius: 70% 70% 6px 6px;
+  background: linear-gradient(180deg, #3D4E5F, #222D3A);
+  transform-origin: 50% 100%;
+  transform: rotate(0deg);
+  transition: transform .45s cubic-bezier(.3, .8, .3, 1);
+}
+.mini-lid.open { transform: rotate(-76deg); }
+.mini-legend { font-size: 12.5px; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }
+.mini-legend b { color: var(--text); font-weight: 600; }
+
+/* ---------- 帧日志 ---------- */
+
+.frames {
+  max-height: 320px;
+  overflow-y: auto;
+  background: #0B1015;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+.frame-row { display: flex; gap: 8px; padding: 3px 10px; align-items: baseline; }
+.frame-dir { flex: none; width: 24px; font-weight: 600; }
+.frame-dir.tx { color: var(--accent); }
+.frame-dir.rx { color: var(--ok); }
+.frame-hex { color: #9FE0FF; white-space: pre-wrap; word-break: break-all; }
+.frame-desc { color: var(--muted); word-break: break-word; }
+
+footer {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 20px 32px;
+  color: #5C6B7A;
+  font-size: 12px;
+}
+footer p { margin: 3px 0; }
+
+@media (max-width: 860px) {
+  main { grid-template-columns: 1fr; }
+  .head { padding: 16px 14px 0; }
+  .pipeline { padding: 0 14px; }
+  main { padding: 14px; }
+  footer { padding: 0 14px 28px; }
+}
+</style>
+</head>
+<body>
+
+<div class="head">
+  <h1>净界之巅 · 语音控制演示台</h1>
+  <p>教学用 BLE 外设模拟器：自然语言 → 意图解析 → 协议帧预览 → BLE 下发 → 状态回报。本机不接入任何真实品牌设备。</p>
+</div>
+
+<div class="pipeline" id="pipeline">
+  <div class="stage" data-i="0">自然语言输入</div>
+  <span class="arrow">→</span>
+  <div class="stage" data-i="1">意图解析</div>
+  <span class="arrow">→</span>
+  <div class="stage" data-i="2">协议帧预览</div>
+  <span class="arrow">→</span>
+  <div class="stage" data-i="3">BLE 下发</div>
+  <span class="arrow">→</span>
+  <div class="stage" data-i="4">状态回报</div>
+</div>
+
+<main>
+  <!-- 左栏 -->
+  <div class="col">
+    <section class="card">
+      <h2>① 连接设备 <span class="tag" id="conn-tag">未连接</span></h2>
+      <div class="conn-row">
+        <button class="btn primary" id="btn-scan">扫描并连接</button>
+        <button class="btn ghost" id="btn-disconnect" disabled>断开</button>
+        <span class="conn-state"><i class="dot off" id="conn-dot"></i><span id="conn-text">未连接设备</span></span>
+      </div>
+      <div class="note" id="support-note"></div>
+      <div class="note hidden" id="sec-note"></div>
+    </section>
+
+    <section class="card">
+      <h2>② 自然语言指令</h2>
+      <div class="input-row">
+        <input class="text" id="nlu-input" type="text" placeholder="例如：我有点冷，把水温调高一点" autocomplete="off">
+        <button class="btn primary" id="btn-parse">解析指令</button>
+      </div>
+      <div class="chips" id="example-chips"></div>
+      <div class="result hidden" id="result">
+        <div class="result-label" id="result-label"></div>
+        <div class="result-reason" id="result-reason"></div>
+        <div class="hexbox">
+          <span class="tagline">服务端预览帧</span>
+          <span id="result-hex"></span>
+        </div>
+        <div class="hexbox">
+          <span class="tagline">本页构造帧（下发内容）</span>
+          <span id="result-local-hex"></span>
+        </div>
+        <div class="point-list" id="result-points"></div>
+        <div class="result-actions">
+          <button class="btn primary" id="btn-send" disabled>下发这条指令</button>
+          <span class="result-reason" id="send-hint">需先连接设备</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>④ 状态镜像 <span class="tag" id="mirror-tag">等待上报</span></h2>
+      <div class="mirror-grid" id="mirror-grid"></div>
+      <div class="mini-toilet">
+        <div class="mini-stage">
+          <div class="mini-lid" id="mini-lid"></div>
+          <div class="mini-bowl">
+            <div class="mini-inner"><div class="mini-ring" id="mini-ring"></div></div>
+          </div>
+        </div>
+        <div class="mini-legend">
+          <div>座盖：<b id="mini-lid-text">未知</b></div>
+          <div>座圈：<b id="mini-ring-text">未知</b></div>
+          <div>着座：<b id="mini-seat-text">未知</b></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 右栏 -->
+  <div class="col">
+    <section class="card">
+      <h2>⑤ 兜底控制 <span class="tag">解析不出来时手动点</span></h2>
+      <div class="btn-grid" id="fallback-grid"></div>
+    </section>
+
+    <section class="card">
+      <h2>⑥ 帧日志 <span class="tag" id="frame-count">0 帧</span></h2>
+      <div class="frames" id="frames"></div>
+      <div class="result-actions">
+        <button class="btn ghost" id="btn-clear-frames">清空帧日志</button>
+        <button class="btn ghost" id="btn-heartbeat">发送心跳帧</button>
+        <button class="btn ghost" id="btn-query">全量查询</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <p>Web Bluetooth 需要 secure context（<span class="mono">https://</span> 或 <span class="mono">http://localhost</span>）；若用局域网 IP 直连需自备 HTTPS。</p>
+  <p>Safari 与 Firefox 桌面版不支持 Web Bluetooth，请使用 Chrome / Edge（Windows / macOS / Linux）。</p>
+  <p>协议为本项目自研的教学用合成协议，与任何真实厂商设备无关。</p>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ==================== 常量 ==================== */
+
+  var SERVICE_UUID = '0000f1d0-0000-1000-8000-00805f9b34fb';
+  var WRITE_UUID = '0000f1d1-0000-1000-8000-00805f9b34fb';
+  var NOTIFY_UUID = '0000f1d2-0000-1000-8000-00805f9b34fb';
+  var DEVICE_NAME_PREFIX = 'JJZD:';
+
+  var CMD_CONTROL = 0x01;
+  var CMD_STATUS_REPORT = 0x02;
+  var CMD_QUERY = 0x03;
+  var CMD_HEARTBEAT = 0x06;
+  var CMD_CONTROL_ACK = 0x11;
+  var CMD_VERSION_ACK = 0x16;
+
+  var HOST_HEAD = 0xA5;
+  var DEVICE_HEAD = 0x5A;
+
+  var FRAME_MAX_LINES = 300;
+
+  /** 地址号 → 中文名（与 toilet_sim/addresses.py 一致） */
+  var ADDRESS_NAMES = {
+    1: '座盖开关', 2: '座圈开关', 3: '冲水', 4: '清洗模式',
+    5: '奶狗洗水温', 6: '奶狗洗强度', 7: '奶狗洗管位',
+    8: '女神洗水温', 9: '女神洗强度', 10: '女神洗管位',
+    11: '清洗时长',
+    12: '盖圈状态', 13: '着座状态', 14: '工作状态', 15: '冲水状态', 16: '故障码'
+  };
+
+  /** 上报类地址 */
+  var REPORT_ADDRS = [12, 13, 14, 15, 16];
+
+  var CONTROL_ADDR = { LID: 1, RING: 2, FLUSH: 3, MODE: 4 };
+
+  var FALLBACK_BUTTONS = [
+    { label: '奶狗洗', addr: CONTROL_ADDR.MODE, value: 1 },
+    { label: '女神洗', addr: CONTROL_ADDR.MODE, value: 2 },
+    { label: '冲水', addr: CONTROL_ADDR.FLUSH, value: 1 },
+    { label: '开盖', addr: CONTROL_ADDR.LID, value: 1 },
+    { label: '关盖', addr: CONTROL_ADDR.LID, value: 0 },
+    { label: '开圈', addr: CONTROL_ADDR.RING, value: 1 },
+    { label: '关圈', addr: CONTROL_ADDR.RING, value: 0 },
+    { label: '停洗', addr: CONTROL_ADDR.MODE, value: 0 }
+  ];
+
+  var EXAMPLES = [
+    '我有点冷，把水温调高一点',
+    '我要洗一下',
+    '换成女神洗',
+    '水温调到 5 档',
+    '帮我冲一下',
+    '腿有点酸，喷杆往前挪一下'
+  ];
+
+  /* ==================== 运行时状态 ==================== */
+
+  var ble = { device: null, server: null, writeChar: null, notifyChar: null };
+  var sn = 0;
+  var pending = null;      // 待下发的解析结果 {points, hex}
+  var mirror = {};         // 地址号 → 数值
+  var frameCount = 0;
+
+  var el = {
+    pipeline: document.getElementById('pipeline'),
+    btnScan: document.getElementById('btn-scan'),
+    btnDisconnect: document.getElementById('btn-disconnect'),
+    connDot: document.getElementById('conn-dot'),
+    connText: document.getElementById('conn-text'),
+    connTag: document.getElementById('conn-tag'),
+    supportNote: document.getElementById('support-note'),
+    secNote: document.getElementById('sec-note'),
+    nluInput: document.getElementById('nlu-input'),
+    btnParse: document.getElementById('btn-parse'),
+    chips: document.getElementById('example-chips'),
+    result: document.getElementById('result'),
+    resultLabel: document.getElementById('result-label'),
+    resultReason: document.getElementById('result-reason'),
+    resultHex: document.getElementById('result-hex'),
+    resultLocalHex: document.getElementById('result-local-hex'),
+    resultPoints: document.getElementById('result-points'),
+    btnSend: document.getElementById('btn-send'),
+    sendHint: document.getElementById('send-hint'),
+    mirrorGrid: document.getElementById('mirror-grid'),
+    mirrorTag: document.getElementById('mirror-tag'),
+    miniLid: document.getElementById('mini-lid'),
+    miniRing: document.getElementById('mini-ring'),
+    miniLidText: document.getElementById('mini-lid-text'),
+    miniRingText: document.getElementById('mini-ring-text'),
+    miniSeatText: document.getElementById('mini-seat-text'),
+    fallbackGrid: document.getElementById('fallback-grid'),
+    frames: document.getElementById('frames'),
+    frameCount: document.getElementById('frame-count'),
+    btnClearFrames: document.getElementById('btn-clear-frames'),
+    btnHeartbeat: document.getElementById('btn-heartbeat'),
+    btnQuery: document.getElementById('btn-query')
+  };
+
+  /* ==================== 协议：CRC 与帧构造 ==================== */
+
+  /**
+   * CRC16-MODBUS：poly 0xA001 / init 0xFFFF / 反射 / 无最终异或。
+   * @param {number[]} bytes
+   * @returns {number} 0~0xFFFF
+   */
+  function crc16Modbus(bytes) {
+    var crc = 0xFFFF;
+    for (var i = 0; i < bytes.length; i++) {
+      crc ^= bytes[i] & 0xFF;
+      for (var bit = 0; bit < 8; bit++) {
+        crc = (crc & 1) ? ((crc >> 1) ^ 0xA001) : (crc >> 1);
+      }
+    }
+    return crc & 0xFFFF;
+  }
+
+  /** 下一个序号，1~255 循环。 @returns {number} */
+  function nextSn() {
+    sn = (sn % 255) + 1;
+    return sn;
+  }
+
+  /**
+   * 构造通用帧：A5 cmd sn len data[len] crcLo crcHi。
+   * @param {number} cmd
+   * @param {number[]} data
+   * @returns {number[]}
+   */
+  function buildFrame(cmd, data) {
+    var body = [0xA5, cmd & 0xFF, nextSn(), data.length & 0xFF].concat(data);
+    var crc = crc16Modbus(body);
+    body.push(crc & 0xFF);
+    body.push((crc >> 8) & 0xFF);
+    return body;
+  }
+
+  /**
+   * 控制帧（cmd 0x01）：每控制点 3 字节 addrLo addrHi value。
+   * @param {Array<number[]>} points [[addr, value], ...]
+   * @returns {number[]}
+   */
+  function buildControlFrame(points) {
+    var data = [];
+    points.forEach(function (p) {
+      var addr = Number(p[0]);
+      var value = Number(p[1]) & 0xFF;
+      data.push(addr & 0xFF);
+      data.push((addr >> 8) & 0xFF);
+      data.push(value);
+    });
+    return buildFrame(CMD_CONTROL, data);
+  }
+
+  /**
+   * 心跳帧（cmd 0x06）：固定 5 字节 A5 06 sn crcLo crcHi，无长度字节。
+   * @returns {number[]}
+   */
+  function buildHeartbeatFrame() {
+    var body = [0xA5, CMD_HEARTBEAT, nextSn()];
+    var crc = crc16Modbus(body);
+    body.push(crc & 0xFF);
+    body.push((crc >> 8) & 0xFF);
+    return body;
+  }
+
+  /**
+   * 全量查询帧（cmd 0x03）：数据区为空。
+   * @returns {number[]}
+   */
+  function buildQueryFrame() {
+    return buildFrame(CMD_QUERY, []);
+  }
+
+  /**
+   * 字节数组转十六进制字符串。
+   * @param {number[]} bytes
+   * @returns {string}
+   */
+  function toHex(bytes) {
+    var out = [];
+    for (var i = 0; i < bytes.length; i++) {
+      out.push(('0' + (bytes[i] & 0xFF).toString(16).toUpperCase()).slice(-2));
+    }
+    return out.join(' ');
+  }
+
+  /* ==================== 协议：上报帧解析 ==================== */
+
+  /**
+   * 解析数据区中的控制点（addrLo addrHi value 三字节一组）。
+   * @param {number[]} data
+   * @returns {Array<number[]>}
+   */
+  function parsePoints(data) {
+    var points = [];
+    if (!data || data.length < 3) return points;
+    for (var i = 0; i + 2 < data.length; i += 3) {
+      points.push([data[i] | (data[i + 1] << 8), data[i + 2]]);
+    }
+    return points;
+  }
+
+  /**
+   * 解析设备发来的一帧。三种布局：心跳 5 字节 / 全量帧（无 LEN）/ 普通帧（带 LEN）。
+   * @param {number[]} bytes
+   * @returns {null | {cmd: number, sn: number, points: Array<number[]>, crcOk: boolean, layout: string, version?: number[]}}
+   */
+  function parseFrame(bytes) {
+    if (!bytes || bytes.length < 5) return null;
+    var head = bytes[0];
+    if (head !== HOST_HEAD && head !== DEVICE_HEAD) return null;
+
+    // 心跳：A5 06 sn crc，无数据区、无长度字节
+    if (bytes[1] === CMD_HEARTBEAT && bytes.length === 5) {
+      var hbCrc = crc16Modbus([bytes[0], bytes[1], bytes[2]]);
+      return {
+        cmd: bytes[1], sn: bytes[2], points: [], layout: 'heartbeat',
+        crcOk: (hbCrc & 0xFF) === bytes[3] && ((hbCrc >> 8) & 0xFF) === bytes[4]
+      };
+    }
+
+    if (bytes.length < 6) return null;
+
+    // 全量帧（设备侧 0x03）：5A 03 sn start(2) count(2) data[count] crc(2)，无 LEN
+    if (head === DEVICE_HEAD && bytes[1] === CMD_QUERY) {
+      if (bytes.length < 9) return null;
+      var start = bytes[3] | (bytes[4] << 8);
+      var count = bytes[5] | (bytes[6] << 8);
+      if (bytes.length !== count + 9) return null;
+      var fsCrc = crc16Modbus(bytes.slice(0, 7 + count));
+      var fsPoints = [];
+      for (var k = 0; k < count; k++) fsPoints.push([start + k, bytes[7 + k]]);
+      return {
+        cmd: bytes[1], sn: bytes[2], points: fsPoints, layout: 'full',
+        crcOk: (fsCrc & 0xFF) === bytes[7 + count] && ((fsCrc >> 8) & 0xFF) === bytes[8 + count]
+      };
+    }
+
+    // 普通帧：head cmd sn len data[len] crc(2)
+    var len = bytes[3];
+    if (bytes.length < 4 + len + 2) return null;
+    var crc = crc16Modbus(bytes.slice(0, 4 + len));
+    var crcOk = (crc & 0xFF) === bytes[4 + len] && ((crc >> 8) & 0xFF) === bytes[5 + len];
+    var payload = bytes.slice(4, 4 + len);
+
+    if (bytes[1] === CMD_VERSION_ACK) {
+      return { cmd: bytes[1], sn: bytes[2], points: [], layout: 'version',
+               crcOk: crcOk, version: payload };
+    }
+    return { cmd: bytes[1], sn: bytes[2], points: parsePoints(payload),
+             layout: 'normal', crcOk: crcOk };
+  }
+
+  /* ==================== 语义描述 ==================== */
+
+  /**
+   * 单个控制点的语义文本。
+   * @param {number} addr
+   * @param {number} val
+   * @returns {string}
+   */
+  function describeValue(addr, val) {
+    var v = Number(val) || 0;
+    if (addr === 4) return v === 1 ? '奶狗洗' : (v === 2 ? '女神洗' : '停止清洗');
+    if (addr === 12) {
+      if (v === 2) return '盖圈全开';
+      if (v === 1) return '盖开圈关';
+      return '全关';
+    }
+    if (addr === 13) return v ? '已入座' : '未入座';
+    if (addr === 14) return v === 1 ? '奶狗洗中' : (v === 2 ? '女神洗中' : '空闲');
+    if (addr === 15) return v === 1 ? '冲水中' : (v === 2 ? '蓄水中' : '空闲');
+    if (addr === 16) return v ? ('故障码 ' + v) : '无故障';
+    return String(v);
+  }
+
+  /**
+   * 控制点列表的语义文本。
+   * @param {Array<number[]>} points
+   * @returns {string}
+   */
+  function describePoints(points) {
+    if (!points || !points.length) return '（空）';
+    return points.map(function (p) {
+      return (ADDRESS_NAMES[p[0]] || ('地址 ' + p[0])) + '(' + p[0] + ') = ' + describeValue(p[0], p[1]);
+    }).join('，');
+  }
+
+  /* ==================== 界面渲染 ==================== */
+
+  /**
+   * 设置链路条的当前阶段。
+   * @param {number} index 0~4
+   */
+  function setStage(index) {
+    var nodes = el.pipeline.querySelectorAll('.stage');
+    for (var i = 0; i < nodes.length; i++) {
+      nodes[i].className = 'stage' + (i === index ? ' active' : (i < index ? ' done' : ''));
+    }
+  }
+
+  /**
+   * 追加一条帧日志。
+   * @param {'TX'|'RX'} dir
+   * @param {string} hex
+   * @param {string} desc
+   */
+  function appendFrame(dir, hex, desc) {
+    var row = document.createElement('div');
+    row.className = 'frame-row';
+
+    var d = document.createElement('span');
+    d.className = 'frame-dir ' + (dir === 'TX' ? 'tx' : 'rx');
+    d.textContent = dir;
+
+    var h = document.createElement('span');
+    h.className = 'frame-hex';
+    h.textContent = hex;
+
+    var t = document.createElement('span');
+    t.className = 'frame-desc';
+    t.textContent = desc;
+
+    row.appendChild(d);
+    row.appendChild(h);
+    row.appendChild(t);
+    el.frames.appendChild(row);
+
+    while (el.frames.childElementCount > FRAME_MAX_LINES) {
+      el.frames.removeChild(el.frames.firstElementChild);
+    }
+    frameCount++;
+    el.frameCount.textContent = frameCount + ' 帧';
+    el.frames.scrollTop = el.frames.scrollHeight;
+  }
+
+  /**
+   * 渲染状态镜像。
+   * @param {number} addr
+   * @param {number} val
+   */
+  function updateMirror(addr, val) {
+    mirror[addr] = val;
+    renderMirror();
+  }
+
+  /** 重建状态镜像卡片。 */
+  function renderMirror() {
+    el.mirrorGrid.textContent = '';
+    REPORT_ADDRS.forEach(function (addr) {
+      var known = Object.prototype.hasOwnProperty.call(mirror, addr);
+      var val = known ? Number(mirror[addr]) : 0;
+      var text = known ? describeValue(addr, val) : '—';
+      var cls = known ? '' : 'idle';
+      if (known && addr === 14 && val) cls = 'hot';
+      if (known && addr === 15 && val) cls = 'hot';
+      if (known && addr === 13 && val) cls = 'hot';
+      if (known && addr === 12 && val) cls = 'hot';
+      if (known && addr === 16 && val) cls = 'err';
+
+      var card = document.createElement('div');
+      card.className = 'mirror';
+
+      var name = document.createElement('div');
+      name.className = 'm-name';
+      name.textContent = (ADDRESS_NAMES[addr] || ('地址 ' + addr)) + ' #' + addr;
+
+      var v = document.createElement('div');
+      v.className = 'm-val ' + cls;
+      v.textContent = text;
+
+      var raw = document.createElement('div');
+      raw.className = 'm-raw';
+      raw.textContent = known ? ('raw = ' + val) : '未收到';
+
+      card.appendChild(name);
+      card.appendChild(v);
+      card.appendChild(raw);
+      el.mirrorGrid.appendChild(card);
+    });
+
+    var lidRing = mirror[12];
+    var knownLidRing = lidRing !== undefined;
+    var lidOpen = knownLidRing && (lidRing === 1 || lidRing === 2);
+    var ringOpen = knownLidRing && lidRing === 2;
+    var seated = mirror[13];
+    el.miniLid.classList.toggle('open', !!lidOpen);
+    el.miniRing.classList.toggle('open', !!ringOpen);
+    el.miniLidText.textContent = knownLidRing ? (lidOpen ? '已开盖' : '已关盖') : '未知';
+    el.miniRingText.textContent = knownLidRing ? (ringOpen ? '圈已升起' : '圈已落下') : '未知';
+    el.miniSeatText.textContent = seated === undefined ? '未知' : (seated ? '已入座' : '未入座');
+  }
+
+  /**
+   * 更新连接状态显示。
+   * @param {string} text
+   * @param {string} cls
+   * @param {boolean} connected
+   */
+  function setConn(text, cls, connected) {
+    el.connText.textContent = text;
+    el.connTag.textContent = text;
+    el.connDot.className = 'dot ' + cls;
+    el.btnDisconnect.disabled = !connected;
+    el.btnSend.disabled = !connected || !pending;
+    el.sendHint.textContent = connected ? '' : '需先连接设备';
+  }
+
+  /* ==================== Web Bluetooth ==================== */
+
+  /**
+   * 扫描并连接设备（必须由用户点击直接触发）。
+   */
+  function scanAndConnect() {
+    if (!navigator.bluetooth) {
+      el.supportNote.className = 'note err';
+      el.supportNote.textContent = '当前浏览器不支持 Web Bluetooth，请用 Chrome / Edge（Windows / macOS / Linux）。Safari 与 Firefox 桌面版不支持。';
+      return;
+    }
+    setConn('正在请求选择设备…', 'wait', false);
+
+    navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: DEVICE_NAME_PREFIX }],
+      optionalServices: [SERVICE_UUID]
+    }).then(onDeviceSelected).catch(function (err) {
+      if (err && err.name === 'NotFoundError') {
+        setConn('未选择设备', 'off', false);
+        return;
+      }
+      setConn('连接失败：' + (err && err.message ? err.message : '未知错误'), 'off', false);
+    });
+  }
+
+  /**
+   * 选中设备后的初始化流程。
+   * @param {BluetoothDevice} device
+   * @returns {Promise<void>}
+   */
+  function onDeviceSelected(device) {
+    ble.device = device;
+    setConn('正在连接 ' + (device.name || '设备') + ' …', 'wait', false);
+
+    return device.gatt.connect().then(function (server) {
+      ble.server = server;
+      return server.getPrimaryService(SERVICE_UUID);
+    }).then(function (service) {
+      return Promise.all([
+        service.getCharacteristic(WRITE_UUID),
+        service.getCharacteristic(NOTIFY_UUID)
+      ]);
+    }).then(function (chars) {
+      ble.writeChar = chars[0];
+      ble.notifyChar = chars[1];
+      ble.notifyChar.addEventListener('characteristicvaluechanged', onNotification);
+      return ble.notifyChar.startNotifications();
+    }).then(function () {
+      setConn('已连接 ' + (ble.device.name || '设备'), 'on', true);
+      el.btnScan.textContent = '重新扫描';
+      sendFrame(buildQueryFrame(), '全量查询');
+    }).catch(function (err) {
+      setConn('连接失败：' + (err && err.message ? err.message : '未知错误'), 'off', false);
+    });
+  }
+
+  /** 断开连接。 */
+  function disconnect() {
+    if (ble.notifyChar) {
+      try { ble.notifyChar.removeEventListener('characteristicvaluechanged', onNotification); } catch (e) { /* 忽略 */ }
+      try { ble.notifyChar.stopNotifications(); } catch (e) { /* 忽略 */ }
+    }
+    if (ble.device && ble.device.gatt && ble.device.gatt.connected) {
+      try { ble.device.gatt.disconnect(); } catch (e) { /* 忽略 */ }
+    }
+    ble = { device: null, server: null, writeChar: null, notifyChar: null };
+    setConn('已断开', 'off', false);
+    el.btnScan.textContent = '扫描并连接';
+  }
+
+  /**
+   * 收到通知：解析帧并更新镜像。
+   * @param {BluetoothRemoteGATTCharacteristicEvent} event
+   */
+  function onNotification(event) {
+    var dv = event.target.value;
+    var bytes = [];
+    for (var i = 0; i < dv.byteLength; i++) bytes.push(dv.getUint8(i));
+
+    var frame = parseFrame(bytes);
+    if (!frame) {
+      appendFrame('RX', toHex(bytes), '无法解析');
+      return;
+    }
+
+    var desc;
+    if (frame.layout === 'version') {
+      desc = '版本应答 ' + (frame.version || []).join('.');
+    } else if (frame.layout === 'heartbeat') {
+      desc = '心跳帧';
+    } else if (frame.cmd === CMD_CONTROL_ACK) {
+      desc = '控制应答：' + frame.points.map(function (p) {
+        return (ADDRESS_NAMES[p[0]] || ('地址 ' + p[0])) + '(' + p[0] + ') = ' + (p[1] ? '接受' : '拒绝');
+      }).join('，');
+    } else if (frame.cmd === CMD_STATUS_REPORT) {
+      desc = '状态上报';
+    } else if (frame.cmd === CMD_QUERY) {
+      desc = '全量状态';
+    } else {
+      desc = '设备帧 cmd=0x' + ('0' + (frame.cmd || 0).toString(16).toUpperCase()).slice(-2);
+    }
+    if (!frame.crcOk) desc += '（CRC 校验不通过）';
+    if (frame.points.length && frame.cmd !== CMD_CONTROL_ACK) {
+      desc += '：' + describePoints(frame.points);
+    }
+    appendFrame('RX', toHex(bytes), desc);
+
+    if (frame.cmd === CMD_STATUS_REPORT || frame.cmd === CMD_QUERY) {
+      frame.points.forEach(function (p) { updateMirror(p[0], p[1]); });
+    }
+    el.mirrorTag.textContent = '已同步';
+    setStage(4);
+  }
+
+  /**
+   * 写入一帧到写特征。
+   * @param {number[]} bytes
+   * @returns {Promise<void>}
+   */
+  function writeBytes(bytes) {
+    if (!ble.writeChar) return Promise.reject(new Error('未连接'));
+    var value = new Uint8Array(bytes);
+    var tryNoResp = function () {
+      if (ble.writeChar.properties && ble.writeChar.properties.writeWithoutResponse) {
+        return ble.writeChar.writeValueWithoutResponse(value);
+      }
+      return Promise.reject(new Error('no-write-without-response'));
+    };
+    return tryNoResp().catch(function () {
+      return ble.writeChar.writeValue(value);
+    });
+  }
+
+  /**
+   * 构造并下发一帧，同时记录日志。
+   * @param {number[]} bytes
+   * @param {string} desc
+   */
+  function sendFrame(bytes, desc) {
+    if (!ble.writeChar) {
+      appendFrame('TX', toHex(bytes), desc + '（未连接，未发送）');
+      return;
+    }
+    writeBytes(bytes).then(function () {
+      appendFrame('TX', toHex(bytes), desc);
+      setStage(3);
+    }).catch(function (err) {
+      appendFrame('TX', toHex(bytes), desc + '（发送失败：' + (err && err.message ? err.message : '未知错误') + '）');
+    });
+  }
+
+  /**
+   * 下发控制点。
+   * @param {Array<number[]>} points
+   * @param {string} desc
+   */
+  function sendPoints(points, desc) {
+    sendFrame(buildControlFrame(points), desc || describePoints(points));
+  }
+
+  /* ==================== 意图解析（后端 /api/nlu） ==================== */
+
+  /**
+   * 调用后端解析自然语言。
+   * @param {string} text
+   * @returns {Promise<Object>}
+   */
+  function askNlu(text) {
+    return fetch('/api/nlu', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: text })
+    }).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    });
+  }
+
+  /**
+   * 解析指令并展示结果。
+   * @param {string} text
+   */
+  function parseIntent(text) {
+    var q = String(text || '').trim();
+    if (!q) {
+      showResult({ ok: false, reason: '请输入一句话，例如「水温调到 5 档」' });
+      return;
+    }
+
+    setStage(1);
+    el.btnParse.disabled = true;
+
+    askNlu(q).then(function (data) {
+      showResult(data);
+    }).catch(function (err) {
+      showResult({ ok: false, reason: '无法访问后端解析接口：' + (err && err.message ? err.message : '未知错误') + '。请通过 http://<模拟器地址>:8080/client 打开本页。' });
+    }).finally(function () {
+      el.btnParse.disabled = false;
+    });
+  }
+
+  /**
+   * 展示解析结果。
+   * @param {Object} data
+   */
+  function showResult(data) {
+    el.result.classList.remove('hidden');
+    el.result.classList.toggle('fail', !data.ok);
+    el.resultLabel.classList.toggle('fail', !data.ok);
+    el.resultPoints.textContent = '';
+    pending = null;
+
+    if (!data.ok) {
+      el.resultLabel.textContent = '没解析出来';
+      el.resultReason.textContent = data.reason || '未知的解析失败原因';
+      el.resultHex.textContent = '—';
+      el.resultLocalHex.textContent = '—';
+      el.btnSend.disabled = true;
+      el.sendHint.textContent = '试试下面的兜底控制按钮';
+      return;
+    }
+
+    setStage(2);
+    el.resultLabel.textContent = data.label || '(已解析)';
+    el.resultReason.textContent = data.reason || '';
+    el.resultHex.textContent = data.hex || '—';
+
+    var points = (data.points || []).map(function (p) {
+      return [Number(p[0]), Number(p[1])];
+    });
+
+    points.forEach(function (p) {
+      var box = document.createElement('div');
+      box.className = 'point';
+      var a = document.createElement('span');
+      a.className = 'addr';
+      a.textContent = '#' + p[0];
+      var b = document.createElement('b');
+      b.textContent = (ADDRESS_NAMES[p[0]] || '未知地址') + ' = ' + describeValue(p[0], p[1]);
+      box.appendChild(a);
+      box.appendChild(b);
+      el.resultPoints.appendChild(box);
+    });
+
+    var local = buildControlFrame(points);
+    el.resultLocalHex.textContent = toHex(local);
+
+    var serverLen = (data.hex || '').split(/\s+/).filter(Boolean).length;
+    if (serverLen && serverLen !== local.length) {
+      el.resultReason.textContent += '（注意：服务端预览 ' + serverLen + ' 字节，本页构造 ' + local.length + ' 字节，帧长约定待确认）';
+    }
+
+    pending = { points: points, hex: toHex(local) };
+    el.btnSend.disabled = !ble.writeChar;
+    el.sendHint.textContent = ble.writeChar ? '' : '需先连接设备';
+  }
+
+  /* ==================== 交互绑定 ==================== */
+
+  /**
+   * 构建示例句 chips。
+   */
+  function buildExamples() {
+    EXAMPLES.forEach(function (s) {
+      var chip = document.createElement('button');
+      chip.className = 'chip';
+      chip.type = 'button';
+      chip.textContent = s;
+      chip.addEventListener('click', function () {
+        el.nluInput.value = s;
+        parseIntent(s);
+      });
+      el.chips.appendChild(chip);
+    });
+  }
+
+  /**
+   * 构建兜底按钮组。
+   */
+  function buildFallback() {
+    FALLBACK_BUTTONS.forEach(function (spec) {
+      var btn = document.createElement('button');
+      btn.className = 'btn';
+      btn.textContent = spec.label;
+      btn.addEventListener('click', function () {
+        btn.classList.add('pressed');
+        setTimeout(function () { btn.classList.remove('pressed'); }, 200);
+        sendPoints([[spec.addr, spec.value]], spec.label + '：' + describeValue(spec.addr, spec.value));
+      });
+      el.fallbackGrid.appendChild(btn);
+    });
+  }
+
+  function bindEvents() {
+    el.btnScan.addEventListener('click', scanAndConnect);
+    el.btnDisconnect.addEventListener('click', disconnect);
+
+    el.btnParse.addEventListener('click', function () { parseIntent(el.nluInput.value); });
+    el.nluInput.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') parseIntent(el.nluInput.value);
+    });
+
+    el.btnSend.addEventListener('click', function () {
+      if (!pending) return;
+      sendPoints(pending.points, describePoints(pending.points));
+    });
+
+    el.btnClearFrames.addEventListener('click', function () {
+      el.frames.textContent = '';
+      frameCount = 0;
+      el.frameCount.textContent = '0 帧';
+    });
+
+    el.btnHeartbeat.addEventListener('click', function () {
+      sendFrame(buildHeartbeatFrame(), '心跳帧');
+    });
+
+    el.btnQuery.addEventListener('click', function () {
+      sendFrame(buildQueryFrame(), '全量查询');
+    });
+  }
+
+  /**
+   * 环境检查：Web Bluetooth 支持与 secure context。
+   */
+  function checkEnvironment() {
+    if (!navigator.bluetooth) {
+      el.supportNote.className = 'note err';
+      el.supportNote.textContent = '当前浏览器不支持 Web Bluetooth，请用 Chrome / Edge（Windows / macOS / Linux）。Safari 与 Firefox 桌面版不支持。';
+      el.btnScan.disabled = true;
+    } else {
+      el.supportNote.className = 'note';
+      el.supportNote.textContent = '浏览器支持 Web Bluetooth。点击「扫描并连接」选择广播名前缀为 ' + DEVICE_NAME_PREFIX + ' 的模拟器设备。';
+    }
+
+    if (!window.isSecureContext) {
+      el.secNote.classList.remove('hidden');
+      el.secNote.className = 'note warn';
+      el.secNote.textContent = '当前不是 secure context（需 https:// 或 http://localhost），Web Bluetooth 将不可用。若用局域网 IP 直连，请自备 HTTPS。';
+    } else {
+      el.secNote.classList.add('hidden');
+    }
+  }
+
+  /* ==================== 启动 ==================== */
+
+  buildExamples();
+  buildFallback();
+  bindEvents();
+  renderMirror();
+  checkEnvironment();
+  setStage(0);
+  setConn('未连接设备', 'off', false);
+})();
+</script>
+</body>
+</html>

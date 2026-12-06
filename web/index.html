@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>净界之巅 · BLE 外设模拟器调试面板</title>
+<style>
+:root {
+  --bg: #0F1419;
+  --panel: #151C24;
+  --panel2: #1B2530;
+  --line: #243040;
+  --accent: #3BA9F4;
+  --text: #E8EEF4;
+  --muted: #8A98A8;
+  --ok: #3ED598;
+  --warn: #F5A623;
+  --err: #FF6B6B;
+  --radius: 10px;
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.55 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 { margin: 0; font-weight: 600; }
+
+/* ---------- 顶栏 ---------- */
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 24px;
+  padding: 14px 22px;
+  background: linear-gradient(180deg, #17202A 0%, #121920 100%);
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.brand { display: flex; flex-direction: column; gap: 2px; min-width: 200px; }
+.brand h1 { font-size: 19px; letter-spacing: 1px; color: var(--accent); }
+.brand span { color: var(--muted); font-size: 12px; }
+
+.meta-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.chip b { color: var(--text); font-weight: 500; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+a.chip { text-decoration: none; color: var(--text); border-color: var(--accent); }
+a.chip:hover { background: var(--panel); }
+
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.dot.on { background: var(--ok); box-shadow: 0 0 8px rgba(62, 213, 152, .8); }
+.dot.wait { background: var(--warn); }
+.dot.off { background: var(--err); }
+
+/* ---------- 布局 ---------- */
+
+main {
+  display: grid;
+  grid-template-columns: minmax(320px, 420px) minmax(360px, 1fr);
+  gap: 16px;
+  padding: 16px 22px 28px;
+  align-items: start;
+}
+
+.col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 16px 16px;
+}
+
+.card > h2 {
+  font-size: 13px;
+  color: var(--muted);
+  letter-spacing: 2px;
+  margin-bottom: 12px;
+  text-transform: none;
+}
+
+.device-line {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 10px;
+  border-top: 1px dashed var(--line);
+  padding-top: 8px;
+}
+.device-line b { color: var(--text); font-weight: 500; }
+
+/* ---------- 马桶示意图 ---------- */
+
+.stage-wrap { display: flex; gap: 18px; align-items: center; }
+
+.stage {
+  position: relative;
+  width: 240px;
+  height: 240px;
+  flex: none;
+  margin: 0 auto;
+}
+
+.tank {
+  position: absolute;
+  right: 8px;
+  bottom: 96px;
+  width: 34px;
+  height: 78px;
+  background: linear-gradient(180deg, #2B3947, #1D2733);
+  border: 1px solid var(--line);
+  border-radius: 6px 6px 3px 3px;
+}
+
+.bowl {
+  position: absolute;
+  left: 20px;
+  bottom: 8px;
+  width: 200px;
+  height: 116px;
+  background: linear-gradient(180deg, #2A3745 0%, #1A232D 100%);
+  border: 1px solid var(--line);
+  border-radius: 18px 18px 96px 96px / 18px 18px 62px 62px;
+}
+
+.bowl-inner {
+  position: absolute;
+  inset: 13px 16px 20px 16px;
+  border-radius: 50% / 58%;
+  background: #0A0F14;
+  overflow: hidden;
+}
+
+.ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50% / 58%;
+  border: 7px solid #2E3C4A;
+  transition: border-color .35s ease, box-shadow .35s ease;
+}
+.ring.open {
+  border-color: var(--accent);
+  box-shadow: 0 0 16px rgba(59, 169, 244, .5);
+}
+
+.seat {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  background: #26313D;
+  transition: background .3s ease, box-shadow .3s ease;
+}
+.seat.on { background: var(--accent); box-shadow: 0 0 12px rgba(59, 169, 244, .9); }
+
+.lid {
+  position: absolute;
+  left: 32px;
+  bottom: 108px;
+  width: 176px;
+  height: 18px;
+  border-radius: 70% 70% 8px 8px;
+  background: linear-gradient(180deg, #3D4E5F 0%, #222D3A 100%);
+  border: 1px solid #2C3945;
+  transform-origin: 50% 100%;
+  transform: rotate(0deg);
+  transition: transform .5s cubic-bezier(.3, .8, .3, 1);
+}
+.lid.open { transform: rotate(-76deg); }
+
+.jet {
+  position: absolute;
+  left: 108px;
+  bottom: 74px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: transparent;
+  transition: background .3s ease, box-shadow .3s ease;
+}
+.jet.on {
+  background: var(--accent);
+  box-shadow: 0 0 18px 6px rgba(59, 169, 244, .45);
+  animation: pulse 1.1s ease-in-out infinite;
+}
+.jet.flush { background: #7FD8FF; box-shadow: 0 0 22px 8px rgba(127, 216, 255, .6); }
+
+@keyframes pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+
+.stage-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+.big-state {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--accent);
+  word-break: break-all;
+}
+.big-state.idle { color: var(--muted); }
+.big-state.flush { color: #7FD8FF; }
+
+.side-label { font-size: 11px; color: var(--muted); letter-spacing: 1px; }
+
+/* ---------- 状态表 ---------- */
+
+table.state-table { width: 100%; border-collapse: collapse; }
+table.state-table th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  letter-spacing: 1px;
+  padding: 0 0 6px;
+}
+table.state-table td { padding: 7px 0; border-top: 1px solid var(--line); }
+table.state-table td.addr { width: 52px; color: var(--muted); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+table.state-table td.name { color: var(--muted); }
+table.state-table td.value {
+  text-align: right;
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--text);
+}
+table.state-table td.value.hot { color: var(--accent); }
+table.state-table td.value.warn { color: var(--warn); }
+table.state-table td.value.err { color: var(--err); }
+table.state-table td.raw { width: 54px; text-align: right; color: var(--muted); font-size: 12px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+
+/* ---------- 按钮 ---------- */
+
+.btn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 9px; }
+
+button.btn {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--panel2);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 14px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, transform .08s ease;
+}
+button.btn:hover:not(:disabled) { border-color: var(--accent); background: #22303D; }
+button.btn:active:not(:disabled), button.btn.pressed { background: var(--accent); color: #08131C; border-color: var(--accent); transform: translateY(1px); }
+button.btn:disabled { opacity: .45; cursor: not-allowed; }
+button.btn.primary { background: var(--accent); color: #08131C; border-color: var(--accent); font-weight: 600; }
+button.btn.danger { border-color: #4A2A2A; }
+button.btn.danger:hover:not(:disabled) { border-color: var(--err); }
+
+.btn-group-title { font-size: 12px; color: var(--muted); margin: 14px 0 8px; letter-spacing: 1px; }
+.btn-group-title:first-child { margin-top: 0; }
+
+/* ---------- 日志 ---------- */
+
+.log-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.log-toolbar .hint { color: var(--muted); font-size: 12px; margin-left: auto; }
+
+.log {
+  height: 340px;
+  overflow-y: auto;
+  background: #0B1015;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+.log-row { display: flex; gap: 8px; padding: 2px 10px; white-space: pre-wrap; word-break: break-all; }
+.log-row:hover { background: #121A22; }
+.log-time { color: #5C6B7A; flex: none; }
+.log-level { flex: none; width: 42px; color: var(--accent); }
+.log-level.warn { color: var(--warn); }
+.log-level.error { color: var(--err); }
+.log-level.debug { color: #9A7BD1; }
+.log-msg { color: var(--text); }
+
+/* ---------- 提示条 ---------- */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  background: #22303D;
+  border: 1px solid var(--accent);
+  color: var(--text);
+  padding: 9px 18px;
+  border-radius: 999px;
+  font-size: 13px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .25s ease, transform .25s ease;
+  z-index: 50;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(-4px); }
+.toast.err { border-color: var(--err); }
+
+@media (max-width: 900px) {
+  main { grid-template-columns: 1fr; padding: 14px; }
+  .topbar { padding: 12px 14px; }
+  .meta-chips { margin-left: 0; width: 100%; }
+  .stage-wrap { flex-direction: column; }
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <h1>净界之巅</h1>
+    <span>BLE 外设模拟器（教学用合成协议）</span>
+  </div>
+  <div class="meta-chips">
+    <a class="chip" href="/client" target="_blank" rel="noopener">H5 演示端 →</a>
+    <div class="chip"><i class="dot off" id="conn-dot"></i><span id="conn-text">未连接</span></div>
+    <div class="chip">广播名 <b id="m-name">—</b></div>
+    <div class="chip">服务 UUID <b id="m-service">—</b></div>
+    <div class="chip">适配器 <b id="m-adapter">—</b></div>
+    <div class="chip">主机 IP <b id="m-host">—</b></div>
+  </div>
+</header>
+
+<main>
+  <div class="col">
+    <section class="card">
+      <h2>马桶状态示意图</h2>
+      <div class="stage-wrap">
+        <div class="stage">
+          <div class="tank"></div>
+          <div class="lid" id="s-lid"></div>
+          <div class="bowl">
+            <div class="bowl-inner">
+              <div class="ring" id="s-ring"></div>
+              <div class="seat" id="s-seat"></div>
+            </div>
+          </div>
+          <div class="jet" id="s-jet"></div>
+        </div>
+        <div class="stage-side">
+          <div>
+            <div class="side-label">工作状态</div>
+            <div class="big-state idle" id="s-work">空闲</div>
+          </div>
+          <div>
+            <div class="side-label">冲水状态</div>
+            <div class="big-state idle" id="s-flush">蓄水中</div>
+          </div>
+          <div>
+            <div class="side-label">着座 / 电源</div>
+            <div class="big-state idle" id="s-seat-text">未入座</div>
+          </div>
+        </div>
+      </div>
+      <div class="device-line" id="device-line">设备信息：—</div>
+    </section>
+
+    <section class="card">
+      <h2>核心状态表</h2>
+      <table class="state-table">
+        <thead>
+          <tr><th>地址</th><th>名称</th><th style="text-align:right">当前值</th><th></th></tr>
+        </thead>
+        <tbody id="state-body"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="card">
+      <h2>控制指令</h2>
+      <div class="btn-grid" id="ctrl-grid"></div>
+    </section>
+
+    <section class="card">
+      <h2>物理事件注入</h2>
+      <div class="btn-grid" id="event-grid"></div>
+    </section>
+
+    <section class="card">
+      <h2>实时日志</h2>
+      <div class="log-toolbar">
+        <button class="btn" id="btn-clear">清空日志</button>
+        <span class="hint" id="log-hint">等待模拟器推送…</span>
+      </div>
+      <div class="log" id="log"></div>
+    </section>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------------- 常量 ---------------- */
+
+  var RECONNECT_MIN_MS = 1000;
+  var RECONNECT_MAX_MS = 10000;
+  var LOG_MAX_LINES = 400;
+
+  /** 上报类地址：地址号 → 中文名（后端 meta.names 到达后以其为准） */
+  var REPORT_ADDRS = [12, 13, 14, 15, 16];
+  var FALLBACK_NAMES = {
+    '12': '盖圈状态', '13': '着座状态', '14': '工作状态',
+    '15': '冲水状态', '16': '故障码', '1': '座盖开关'
+  };
+
+  /** 控制点：地址号 → 语义 */
+  var CONTROL_ADDR = {
+    LID: 1,
+    RING: 2,
+    FLUSH: 3,
+    MODE: 4
+  };
+
+  var CONTROL_BUTTONS = [
+    { label: '座盖开关', addr: CONTROL_ADDR.LID, toggle: 'lid_open', on: '开盖', off: '关盖' },
+    { label: '座圈开关', addr: CONTROL_ADDR.RING, toggle: 'ring_open', on: '开圈', off: '关圈' },
+    { label: '冲水', addr: CONTROL_ADDR.FLUSH, value: 1 },
+    { label: '奶狗洗', addr: CONTROL_ADDR.MODE, value: 1 },
+    { label: '女神洗', addr: CONTROL_ADDR.MODE, value: 2 },
+    { label: '停洗', addr: CONTROL_ADDR.MODE, value: 0 }
+  ];
+
+  var EVENT_BUTTONS = [
+    { label: '入座', event: 'sit_down' },
+    { label: '离座', event: 'stand_up' },
+    { label: '上电', event: 'power_on' },
+    { label: '断电', event: 'power_off' },
+    { label: '故障注入', event: 'fault', danger: true }
+  ];
+
+  /* ---------------- 运行时状态 ---------------- */
+
+  var state = {
+    names: {},
+    values: {},
+    powered: true,
+    lidOpen: false,
+    ringOpen: false,
+    seated: false,
+    revision: 0
+  };
+
+  var ws = null;
+  var backoffMs = RECONNECT_MIN_MS;
+  var toastTimer = null;
+
+  /* ---------------- DOM 引用 ---------------- */
+
+  var el = {
+    connDot: document.getElementById('conn-dot'),
+    connText: document.getElementById('conn-text'),
+    mName: document.getElementById('m-name'),
+    mService: document.getElementById('m-service'),
+    mAdapter: document.getElementById('m-adapter'),
+    mHost: document.getElementById('m-host'),
+    deviceLine: document.getElementById('device-line'),
+    stateBody: document.getElementById('state-body'),
+    ctrlGrid: document.getElementById('ctrl-grid'),
+    eventGrid: document.getElementById('event-grid'),
+    log: document.getElementById('log'),
+    logHint: document.getElementById('log-hint'),
+    btnClear: document.getElementById('btn-clear'),
+    lid: document.getElementById('s-lid'),
+    ring: document.getElementById('s-ring'),
+    seat: document.getElementById('s-seat'),
+    jet: document.getElementById('s-jet'),
+    work: document.getElementById('s-work'),
+    flush: document.getElementById('s-flush'),
+    seatText: document.getElementById('s-seat-text'),
+    toast: document.getElementById('toast')
+  };
+
+  /* ---------------- 小工具 ---------------- */
+
+  /**
+   * 从对象里取第一个存在的键值。
+   * @param {Object} obj
+   * @param {string[]} keys
+   * @param {string} fallback
+   * @returns {string}
+   */
+  function pick(obj, keys, fallback) {
+    if (!obj || typeof obj !== 'object') return fallback;
+    for (var i = 0; i < keys.length; i++) {
+      var v = obj[keys[i]];
+      if (v !== undefined && v !== null && v !== '') return String(v);
+    }
+    return fallback;
+  }
+
+  /** @param {string} msg @param {boolean} isError */
+  function toast(msg, isError) {
+    el.toast.textContent = msg;
+    el.toast.className = 'toast show' + (isError ? ' err' : '');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.toast.className = 'toast'; }, 2400);
+  }
+
+  /**
+   * POST JSON，返回解析后的响应体。
+   * @param {string} path
+   * @param {Object} body
+   * @returns {Promise<Object>}
+   */
+  function postJson(path, body) {
+    return fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (res) {
+      if (!res.ok) throw new Error(path + ' HTTP ' + res.status);
+      return res.json().catch(function () { return {}; });
+    });
+  }
+
+  /* ---------------- 状态表 ---------------- */
+
+  /**
+   * 某个上报地址的语义化文本。
+   * @param {number} addr
+   * @param {number} val
+   * @returns {{text: string, cls: string}}
+   */
+  function describeValue(addr, val) {
+    var v = Number(val);
+    if (!isFinite(v)) v = 0;
+    if (addr === 12) {
+      if (v === 2) return { text: '盖圈全开', cls: 'hot' };
+      if (v === 1) return { text: '盖开圈关', cls: 'hot' };
+      return { text: '全关', cls: '' };
+    }
+    if (addr === 13) return { text: v ? '已入座' : '未入座', cls: v ? 'hot' : '' };
+    if (addr === 14) {
+      if (v === 1) return { text: '奶狗洗中', cls: 'hot' };
+      if (v === 2) return { text: '女神洗中', cls: 'hot' };
+      return { text: '空闲', cls: '' };
+    }
+    if (addr === 15) {
+      if (v === 1) return { text: '冲水中', cls: 'hot' };
+      if (v === 2) return { text: '蓄水中', cls: 'hot' };
+      return { text: '空闲', cls: '' };
+    }
+    if (addr === 16) {
+      if (!v) return { text: '无故障', cls: '' };
+      return { text: '故障码 ' + v, cls: 'err' };
+    }
+    return { text: String(v), cls: '' };
+  }
+
+  /**
+   * 取地址中文名。
+   * @param {number} addr
+   * @returns {string}
+   */
+  function addrName(addr) {
+    var n = state.names[String(addr)];
+    if (n) return n;
+    return FALLBACK_NAMES[String(addr)] || ('地址 ' + addr);
+  }
+
+  /** 重建状态表。 */
+  function renderStateTable() {
+    el.stateBody.textContent = '';
+    REPORT_ADDRS.forEach(function (addr) {
+      var raw = state.values[String(addr)];
+      var val = raw === undefined ? 0 : Number(raw);
+      var desc = describeValue(addr, val);
+
+      var tr = document.createElement('tr');
+
+      var tdAddr = document.createElement('td');
+      tdAddr.className = 'addr';
+      tdAddr.textContent = '#' + addr;
+
+      var tdName = document.createElement('td');
+      tdName.className = 'name';
+      tdName.textContent = addrName(addr);
+
+      var tdVal = document.createElement('td');
+      tdVal.className = 'value ' + desc.cls;
+      tdVal.textContent = desc.text;
+
+      var tdRaw = document.createElement('td');
+      tdRaw.className = 'raw';
+      tdRaw.textContent = String(val);
+
+      tr.appendChild(tdAddr);
+      tr.appendChild(tdName);
+      tr.appendChild(tdVal);
+      tr.appendChild(tdRaw);
+      el.stateBody.appendChild(tr);
+    });
+  }
+
+  /* ---------------- 示意图 ---------------- */
+
+  /** 更新马桶示意图与侧边大字。 */
+  function renderDiagram() {
+    var work = Number(state.values['14'] || 0);
+    var flush = Number(state.values['15'] || 0);
+
+    el.lid.classList.toggle('open', !!state.lidOpen);
+    el.ring.classList.toggle('open', !!state.ringOpen);
+    el.seat.classList.toggle('on', !!state.seated);
+
+    el.jet.className = 'jet';
+    if (flush === 1) el.jet.classList.add('flush');
+    else if (work === 1 || work === 2) el.jet.classList.add('on');
+
+    var workDesc = describeValue(14, work);
+    el.work.textContent = workDesc.text;
+    el.work.className = 'big-state ' + (workDesc.cls || 'idle');
+
+    var flushDesc = describeValue(15, flush);
+    el.flush.textContent = flushDesc.text;
+    el.flush.className = 'big-state ' + (flush ? 'flush' : 'idle');
+
+    if (!state.powered) {
+      el.seatText.textContent = '已断电';
+      el.seatText.className = 'big-state err';
+    } else {
+      el.seatText.textContent = state.seated ? '已入座' : '未入座';
+      el.seatText.className = 'big-state ' + (state.seated ? 'hot' : 'idle');
+    }
+  }
+
+  /** 更新顶栏元信息。 */
+  function renderMeta(meta) {
+    var device = meta.device || {};
+    state.names = meta.names || state.names;
+
+    el.mName.textContent = pick(device, ['name', 'advertised_name', 'ble_name', 'broadcast_name'], 'JJZD:*');
+    el.mService.textContent = pick(meta, ['service', 'service_uuid'], '—');
+    el.mAdapter.textContent = pick(meta, ['adapter', 'adapter_name', 'hci'], '—');
+    el.mHost.textContent = pick(meta.host, ['ip', 'address', 'addr', 'hostname'], pick(meta, ['host', 'host_ip'], '—'));
+
+    var parts = [];
+    var model = pick(device, ['model'], '');
+    var version = pick(device, ['version'], '');
+    var protocol = pick(device, ['protocol'], '');
+    if (model) parts.push('型号 ' + model);
+    if (version) parts.push('版本 ' + version);
+    if (protocol) parts.push(protocol);
+    el.deviceLine.textContent = '设备信息：' + (parts.length ? parts.join(' · ') : '—');
+
+    renderStateTable();
+  }
+
+  /* ---------------- 日志 ---------------- */
+
+  /**
+   * 追加一行日志。
+   * @param {{time: string, level: string, message: string}} entry
+   */
+  function appendLog(entry) {
+    var row = document.createElement('div');
+    row.className = 'log-row';
+
+    var time = document.createElement('span');
+    time.className = 'log-time';
+    time.textContent = entry.time || '--:--:--';
+
+    var level = document.createElement('span');
+    level.className = 'log-level ' + String(entry.level || 'INFO').toLowerCase();
+    level.textContent = entry.level || 'INFO';
+
+    var msg = document.createElement('span');
+    msg.className = 'log-msg';
+    msg.textContent = entry.message || '';
+
+    row.appendChild(time);
+    row.appendChild(level);
+    row.appendChild(msg);
+    el.log.appendChild(row);
+
+    while (el.log.childElementCount > LOG_MAX_LINES) {
+      el.log.removeChild(el.log.firstElementChild);
+    }
+    el.log.scrollTop = el.log.scrollHeight;
+  }
+
+  /** 清空日志区。 */
+  function clearLogView() {
+    el.log.textContent = '';
+    el.logHint.textContent = '日志已清空';
+  }
+
+  /* ---------------- WebSocket ---------------- */
+
+  /** @param {string} status @param {string} cls */
+  function setConn(status, cls) {
+    el.connText.textContent = status;
+    el.connDot.className = 'dot ' + cls;
+  }
+
+  /**
+   * 处理服务端推送的一条消息。
+   * @param {Object} msg
+   */
+  function handleMessage(msg) {
+    if (!msg || !msg.type) return;
+    if (msg.type === 'meta') {
+      renderMeta(msg);
+    } else if (msg.type === 'state') {
+      state.values = msg.values || {};
+      state.powered = msg.powered !== false;
+      state.lidOpen = !!msg.lid_open;
+      state.ringOpen = !!msg.ring_open;
+      state.seated = !!msg.seated;
+      state.revision = msg.revision || 0;
+      renderStateTable();
+      renderDiagram();
+    } else if (msg.type === 'log') {
+      appendLog(msg);
+      el.logHint.textContent = '共 ' + el.log.childElementCount + ' 行';
+    } else if (msg.type === 'clear_logs') {
+      clearLogView();
+    }
+  }
+
+  /** 建立 WebSocket 连接，断线按指数退避重连。 */
+  function connect() {
+    var proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    var url = proto + '//' + location.host + '/ws';
+    setConn('连接中…', 'wait');
+
+    try {
+      ws = new WebSocket(url);
+    } catch (e) {
+      scheduleReconnect();
+      return;
+    }
+
+    ws.onopen = function () {
+      backoffMs = RECONNECT_MIN_MS;
+      setConn('已连接', 'on');
+    };
+
+    ws.onmessage = function (ev) {
+      var msg;
+      try {
+        msg = JSON.parse(ev.data);
+      } catch (e) {
+        return;
+      }
+      handleMessage(msg);
+    };
+
+    ws.onclose = function () {
+      setConn('已断开', 'off');
+      scheduleReconnect();
+    };
+
+    ws.onerror = function () {
+      try { ws.close(); } catch (e) { /* close 会触发 onclose */ }
+    };
+  }
+
+  /** 安排下一次重连。 */
+  function scheduleReconnect() {
+    var delay = backoffMs;
+    backoffMs = Math.min(backoffMs * 2, RECONNECT_MAX_MS);
+    setTimeout(connect, delay);
+  }
+
+  /* ---------------- 按钮 ---------------- */
+
+  /**
+   * 按钮按下时的视觉反馈。
+   * @param {HTMLElement} btn
+   */
+  function flash(btn) {
+    btn.classList.add('pressed');
+    setTimeout(function () { btn.classList.remove('pressed'); }, 220);
+  }
+
+  /** 构建控制按钮组。 */
+  function buildControlButtons() {
+    CONTROL_BUTTONS.forEach(function (spec) {
+      var btn = document.createElement('button');
+      btn.className = 'btn';
+      btn.textContent = spec.label;
+      btn.addEventListener('click', function () {
+        var value = spec.value;
+        if (spec.toggle) value = state[spec.toggle] ? 0 : 1;
+        sendControl(btn, [[spec.addr, value]]);
+      });
+      el.ctrlGrid.appendChild(btn);
+    });
+  }
+
+  /** 构建物理事件按钮组。 */
+  function buildEventButtons() {
+    EVENT_BUTTONS.forEach(function (spec) {
+      var btn = document.createElement('button');
+      btn.className = 'btn' + (spec.danger ? ' danger' : '');
+      btn.textContent = spec.label;
+      btn.addEventListener('click', function () {
+        sendEvent(btn, spec.event);
+      });
+      el.eventGrid.appendChild(btn);
+    });
+  }
+
+  /**
+   * 下发控制点。
+   * @param {HTMLElement} btn
+   * @param {Array<number[]>} points
+   */
+  function sendControl(btn, points) {
+    flash(btn);
+    postJson('/api/control', { points: points })
+      .then(function () { toast('已下发 ' + points.length + ' 个控制点'); })
+      .catch(function (err) { toast('下发失败：' + err.message, true); });
+  }
+
+  /**
+   * 注入物理事件。
+   * @param {HTMLElement} btn
+   * @param {string} event
+   */
+  function sendEvent(btn, event) {
+    flash(btn);
+    postJson('/api/event', { event: event })
+      .then(function () { toast('事件已触发：' + event); })
+      .catch(function (err) { toast('事件失败：' + err.message, true); });
+  }
+
+  /* ---------------- 启动 ---------------- */
+
+  el.btnClear.addEventListener('click', function () {
+    postJson('/api/clearlogs', {})
+      .then(function () { toast('日志已清空'); })
+      .catch(function (err) { toast('清空失败：' + err.message, true); });
+  });
+
+  buildControlButtons();
+  buildEventButtons();
+  renderStateTable();
+  renderDiagram();
+  connect();
+})();
+</script>
+</body>
+</html>
