@@ -822,7 +822,12 @@ footer p { margin: 3px 0; }
     setConn('正在请求选择设备…', 'wait', false);
 
     navigator.bluetooth.requestDevice({
-      filters: [{ namePrefix: DEVICE_NAME_PREFIX }],
+      // macOS 的 CoreBluetooth 可能返回系统缓存名（未必是 JJZD: 前缀），
+      // 只按 namePrefix 过滤会让设备在选择框里消失；服务 UUID 是广播包里的硬标识。
+      filters: [
+        { namePrefix: DEVICE_NAME_PREFIX },
+        { services: [SERVICE_UUID] }
+      ],
       optionalServices: [SERVICE_UUID]
     }).then(onDeviceSelected).catch(function (err) {
       if (err && err.name === 'NotFoundError') {
@@ -949,6 +954,7 @@ footer p { margin: 3px 0; }
   function sendFrame(bytes, desc) {
     if (!ble.writeChar) {
       appendFrame('TX', toHex(bytes), desc + '（未连接，未发送）');
+      el.sendHint.textContent = '未发送：请先点「扫描并连接」选择设备';
       return;
     }
     writeBytes(bytes).then(function () {
