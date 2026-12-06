@@ -1,0 +1,31 @@
+digraph F {
+  graph [rankdir=TB, bgcolor="white", fontname="Noto Sans CJK SC", fontsize=15,
+         nodesep=0.45, ranksep=0.55, pad=0.35];
+  node  [shape=box, style="rounded,filled", fillcolor="#f5f8fc", color="#9fb3c8",
+         fontname="Noto Sans CJK SC", fontsize=12, margin="0.20,0.12", penwidth=1.2];
+  edge  [color="#5b7083", fontname="Noto Sans CJK SC", fontsize=10, arrowsize=0.7];
+
+  subgraph cluster_ctrl {
+    label="一次控制下发"; color="#d6e2ee"; style="rounded"; fontsize=13; margin=14;
+    w1 [label="中心写入\nA5 01 sn len 01 00 01 crc"];
+    w2 [label="解析 + CRC 校验"];
+    w3 [label="RxFrame 入队"];
+    w4 [label="dispatcher.handle(state, event)"];
+    w5 [label="① 控制应答 0x11\n（逐点 1=接受 / 0=拒绝）", fillcolor="#e8f1ff"];
+    w6 [label="② 预上报（如盖圈半开）"];
+    w7 [label="③ 最终状态上报 0x02", fillcolor="#eefaf2"];
+    w8 [label="notify → 中心"];
+    w1 -> w2 -> w3 -> w4 -> w5 -> w6 -> w7 -> w8;
+  }
+
+  subgraph cluster_flush {
+    label="冲水时间线（内部定时器）"; color="#d6e2ee"; style="rounded"; fontsize=13; margin=14;
+    f0 [label="写入 3 = 1"];
+    f1 [label="15 = 1 冲水中"];
+    f2 [label="+8s：15 = 2 蓄水中"];
+    f3 [label="+15s：15 = 0 空闲"];
+    f0 -> f1 -> f2 -> f3;
+  }
+
+  w4 -> f0 [style=dashed, label="触发"];
+}

@@ -271,10 +271,14 @@ input.text:focus { outline: none; border-color: var(--accent); }
   font-size: 12px;
 }
 .frame-row { display: flex; gap: 8px; padding: 3px 10px; align-items: baseline; }
+.frame-row.stacked { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 8px; row-gap: 2px; }
+.frame-row.stacked .frame-dir { grid-column: 1; grid-row: 1; }
+.frame-row.stacked .frame-hex { grid-column: 2; grid-row: 1; font-size: 11px; }
+.frame-row.stacked .frame-desc { grid-column: 2; grid-row: 2; }
 .frame-dir { flex: none; width: 24px; font-weight: 600; }
 .frame-dir.tx { color: var(--accent); }
 .frame-dir.rx { color: var(--ok); }
-.frame-hex { color: #9FE0FF; white-space: pre-wrap; word-break: break-all; }
+.frame-hex { color: #9FE0FF; white-space: normal; overflow-wrap: break-word; }
 .frame-desc { color: var(--muted); word-break: break-word; }
 
 footer {
@@ -660,7 +664,7 @@ footer p { margin: 3px 0; }
    */
   function appendFrame(dir, hex, desc) {
     var row = document.createElement('div');
-    row.className = 'frame-row';
+    row.className = 'frame-row' + (hex.length > 32 ? ' stacked' : '');
 
     var d = document.createElement('span');
     d.className = 'frame-dir ' + (dir === 'TX' ? 'tx' : 'rx');
