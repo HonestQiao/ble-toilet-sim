@@ -1,40 +1,81 @@
-digraph G {
-  graph [rankdir=TB, bgcolor="white", fontname="Noto Sans CJK SC", fontsize=15,
-         nodesep=0.55, ranksep=0.55, pad=0.35, compound=true];
-  node  [shape=box, style="rounded,filled", fillcolor="#f5f8fc", color="#9fb3c8",
-         fontname="Noto Sans CJK SC", fontsize=12, margin="0.18,0.12", penwidth=1.2];
-  edge  [color="#5b7083", fontname="Noto Sans CJK SC", fontsize=10, arrowsize=0.7];
+digraph ARCH {
+  graph [rankdir=TB, bgcolor="white", fontname="Noto Sans CJK SC", fontsize=14,
+         nodesep=0.35, ranksep=0.40, pad=0.30, compound=true,
+         label="实线 = 运行期事件 / 调用　　虚线 = 模块 import 依赖",
+         labelloc="b", labeljust="l", fontcolor="#5b7083", fontsize=10];
+  node  [shape=box, style="rounded,filled", fillcolor="#ffffff", color="#9fb3c8",
+         fontname="Noto Sans CJK SC", fontsize=11, margin="0.14,0.09", penwidth=1.1];
+  edge  [color="#5b7083", fontname="Noto Sans CJK SC", fontsize=9.5, arrowsize=0.65];
 
-  subgraph cluster_host {
-    label="主机端"; color="#d6e2ee"; style="rounded"; fontsize=13; margin=12;
-    central [label="BLE 中心\nbleak / Web Bluetooth"];
-  }
-  subgraph cluster_ble {
-    label="模拟器 · BLE 侧"; color="#d6e2ee"; style="rounded"; fontsize=13; margin=12;
-    gatt [label="GATT Server（bless）\n写特征 f1d1 / 通知 f1d2"];
-  }
-  subgraph cluster_core {
-    label="模拟器 · 单写者内核"; color="#d6e2ee"; style="rounded"; fontsize=13; margin=12;
-    queue [label="事件队列\nRxFrame / WebEvent / TimerFired"];
-    disp  [label="Dispatcher\n纯函数 reducer", fillcolor="#e8f1ff"];
-    state [label="ToiletState\n不可变快照", fillcolor="#eefaf2"];
-    beh   [label="behaviors\n冲水 / 清洗时间线"];
-  }
-  subgraph cluster_web {
-    label="调试端"; color="#d6e2ee"; style="rounded"; fontsize=13; margin=12;
-    pages [label="Web 面板 / H5 调试台"];
-    http  [label="aiohttp\nHTTP + WebSocket"];
+  subgraph cluster_ext {
+    label="客户端 · 进程外"; fontsize=12; color="#b9c6d3"; style="rounded,dashed"; margin=10;
+    labelloc="t"; labeljust="l";
+    voice   [label="语音设备 / BLE 中心\nbleak · Web Bluetooth"];
+    browser [label="浏览器\nWeb 面板 / H5 调试台"];
   }
 
-  central -> gatt [label="写 A5 01 …"];
-  gatt -> queue [label="RxFrame"];
-  pages -> http;
-  http -> queue [label="控制点 / 物理事件"];
-  queue -> disp;
-  disp -> state [label="新快照"];
-  disp -> beh [label="注册定时器"];
-  beh -> queue [label="TimerFired"];
-  disp -> gatt [label="待发帧"];
-  gatt -> central [label="notify 5A 11 / 5A 02"];
-  state -> http [label="state 广播", style=dashed];
+  subgraph cluster_box {
+    label="ED-CLAWBOX · Linux + BlueZ · 单一 Python 进程"; fontsize=13; labelloc="t"; labeljust="l";
+    color="#c6d2de"; style="rounded"; margin=12;
+
+    subgraph cluster_access {
+      label="接入层 · I/O 适配"; fontsize=11; color="#c9d8e8"; style="rounded"; labelloc="t"; labeljust="l";
+      bgcolor="#f3f8fd"; margin=8;
+      gatt [label="gatt_server.py\nBLE 外设（bless）\n写 f1d1 / 通知 f1d2"];
+      mgmt [label="mgmt_adv.py\nMGMT 广播（可选）"];
+      mac  [label="mac.py\n适配器 / MAC 探测"];
+      web  [label="web.py\naiohttp HTTP + WebSocket\n静态页：面板 / H5"];
+    }
+
+    subgraph cluster_event {
+      label="事件层 · 单写者内核"; fontsize=11; color="#c9d8e8"; style="rounded"; labelloc="t"; labeljust="l";
+      bgcolor="#eef6ff"; margin=8;
+      events [label="events.py\n事件类型定义"];
+      sim    [label="simulator.py\n唯一事件队列\n单线程串行消费"];
+    }
+
+    subgraph cluster_decision {
+      label="决策层"; fontsize=11; color="#c9d8e8"; style="rounded"; labelloc="t"; labeljust="l";
+      bgcolor="#f0f5ff"; margin=8;
+      disp [label="dispatcher.py\n纯函数 reducer\nstate + event → 新快照 / 待发帧 / 定时器"];
+    }
+
+    subgraph cluster_state {
+      label="状态层"; fontsize=11; color="#c9d8e8"; style="rounded"; labelloc="t"; labeljust="l";
+      bgcolor="#effaf3"; margin=8;
+      dev [label="device.py\nToiletState 不可变快照\n控制点落库"];
+    }
+
+    subgraph cluster_behavior {
+      label="行为层"; fontsize=11; color="#c9d8e8"; style="rounded"; labelloc="t"; labeljust="l";
+      bgcolor="#f4fbf6"; margin=8;
+      beh  [label="behaviors.py\n冲水 / 清洗时间线\n盖圈组合"];
+      addr [label="addresses.py\n16 地址表 / 取值范围"];
+    }
+
+    subgraph cluster_protocol {
+      label="协议与描述"; fontsize=11; color="#c9d8e8"; style="rounded"; labelloc="t"; labeljust="l";
+      bgcolor="#f7f8fc"; margin=8;
+      proto    [label="protocol.py\n帧编解码 · CRC16"];
+      describe [label="describe.py\n帧与地址的中文语义"];
+    }
+
+    support [label="启动与支撑：__main__.py（CLI 装配）· log_conf.py（日志）· certs/ · logs/",
+             fillcolor="#f5f5f5", color="#b9c6d3", fontsize=10.5];
+  }
+
+  voice   -> gatt [label="写 A5 …"];
+  gatt    -> voice [label="notify 5A …"];
+  browser -> web  [label="HTTP / WebSocket"];
+  gatt    -> sim  [label="RxFrame"];
+  web     -> sim  [label="WebEvent"];
+  sim     -> disp [label="handle(state, event)"];
+  disp    -> dev  [label="新快照"];
+  disp    -> beh  [label="注册定时器"];
+  dev     -> beh  [label="盖圈组合"];
+  sim     -> describe [style=dashed, color="#95a5b5", label="日志语义"];
+  disp    -> proto    [style=dashed, color="#95a5b5"];
+  dev     -> addr     [style=dashed, color="#95a5b5"];
+  beh     -> addr     [style=dashed, color="#95a5b5"];
+  addr    -> support  [style=invis];
 }

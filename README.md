@@ -274,7 +274,7 @@ ble-toilet-sim/
 核心运行模型：**BLE / Web / 定时器事件同权进入队列 → 单写者串行处理 →
 纯函数 reducer 产出新快照 → 统一发帧**。状态快照不可变，读侧无锁。
 
-![总体架构](docs/images/architecture.png)
+![总体架构：模块分层与进程边界](docs/images/architecture.png)
 
 ---
 

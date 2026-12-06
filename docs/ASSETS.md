@@ -17,7 +17,7 @@
 | `web-panel.png` | Web 调试面板实拍（Chrome，显示局域网私有地址） | 本项目运行截图 | 本项目自有，MIT |
 | `h5-desktop.png` | H5 调试台 PC 视图（已连接：控制按钮、状态镜像、帧日志） | 本项目运行截图 | 本项目自有，MIT |
 | `h5-mobile.png` | H5 调试台手机窄屏视图（已连接） | 本项目运行截图（Chrome 窄视口） | 本项目自有，MIT |
-| `architecture.png` | 总体架构图（接入层 / 事件层 / 决策层 / 状态层） | Graphviz，源码 `tools/diagrams/architecture.dot` | 本项目自有，MIT |
+| `architecture.png` | 总体架构图（按模块分层：接入层 / 事件层 / 决策层 / 状态层 / 行为层 / 协议与描述） | Graphviz，源码 `tools/diagrams/architecture.dot` | 本项目自有，MIT |
 | `flow.png` | 控制下发顺序与冲水时间线 | Graphviz，源码 `tools/diagrams/flow.dot` | 本项目自有，MIT |
 
 ---
