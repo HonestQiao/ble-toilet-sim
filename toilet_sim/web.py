@@ -1,12 +1,11 @@
-"""Web 调试面板 + H5 演示端：aiohttp 服务与 WebSocket 广播。
+"""Web 调试面板 + H5 调试端：aiohttp 服务与 WebSocket 广播。
 
 - GET  /              调试面板（web/index.html）
-- GET  /client        H5 演示端（web/client.html，Web Bluetooth 直连模拟器）
+- GET  /client        H5 调试端（web/client.html，Web Bluetooth 直连模拟器）
 - GET  /ws            WebSocket：meta / state / log / clear_logs
 - POST /api/event     物理事件（入座/离座/上电/断电/故障）
 - POST /api/control   直接下发控制点 [[addr, value], ...]
 - POST /api/clearlogs 清空日志
-- POST /api/nlu       自然语言 → 意图 → 协议帧
 """
 
 from __future__ import annotations
@@ -19,7 +18,6 @@ from pathlib import Path
 
 from aiohttp import WSMsgType, web
 
-from . import nlu
 from .addresses import NAMES
 from .events import event_from_button
 from .gatt_server import DEFAULT_SERVICE_UUID
@@ -203,28 +201,6 @@ class WebPanel:
         self.sim.post(RxFrame(frame))
         return web.json_response({"ok": True, "hex": protocol.hex_encode(frame)})
 
-    async def _nlu(self, request: web.Request) -> web.Response:
-        body = await request.json()
-        text = str(body.get("text", ""))
-        result = nlu.explain(text, self.sim.state.values)
-        if not result.get("ok"):
-            llm = nlu.parse_with_llm(text, self.sim.state.values)
-            if llm is not None:
-                points = nlu.resolve(llm, self.sim.state.values)
-                from . import protocol
-                frame = protocol.build_control_frame(1, points)
-                result = {
-                    "ok": True,
-                    "intent": {"action": llm.action, "target": llm.target,
-                               "value": llm.value, "delta": llm.delta,
-                               "label": llm.label, "confidence": llm.confidence},
-                    "label": nlu.describe_resolution(llm, self.sim.state.values, points),
-                    "points": [[a, v] for a, v in points],
-                    "hex": protocol.hex_encode(frame),
-                    "reason": "命中规则：LLM 解析",
-                }
-        return web.json_response(result)
-
 
 def _build_app(panel: WebPanel) -> web.Application:
     app = web.Application()
@@ -234,7 +210,6 @@ def _build_app(panel: WebPanel) -> web.Application:
     app.router.add_post("/api/event", panel._trigger)
     app.router.add_post("/api/control", panel._control)
     app.router.add_post("/api/clearlogs", panel._clear_logs)
-    app.router.add_post("/api/nlu", panel._nlu)
     return app
 
 
@@ -265,5 +240,5 @@ async def serve(simulator: Simulator, port: int = 8080, host: str = "0.0.0.0",
     await site.start()
     _RUNNERS.append((runner, site))
 
-    LOGGER.info("Web 面板已启动: %s://%s:%d/（H5 演示端: %s://%s:%d/client）",
+    LOGGER.info("Web 面板已启动: %s://%s:%d/（H5 调试台: %s://%s:%d/client）",
                 scheme, host, port, scheme, host, port)

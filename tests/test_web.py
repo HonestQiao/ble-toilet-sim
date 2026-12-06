@@ -7,10 +7,9 @@ import pathlib
 import unittest
 
 import aiohttp
-import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
-from toilet_sim import nlu, web
+from toilet_sim import web
 from toilet_sim.simulator import Simulator
 
 
@@ -47,26 +46,6 @@ class TestStatePayload(WebTestCase):
         assert set(payload["values"]) == {str(a) for a in range(1, 17)}
         assert payload["seated"] is False
         assert payload["lid_open"] is False
-
-
-class TestNluApi(WebTestCase):
-    async def test_known_sentence(self):
-        response = await self.client.post("/api/nlu", json={"text": "水温调到 5 档"})
-        assert response.status == 200
-        body = await response.json()
-        assert body["ok"] is True
-        assert body["points"] == [[5, 5]]
-        assert body["hex"].startswith("A5 01")
-
-    async def test_relative_sentence(self):
-        response = await self.client.post("/api/nlu", json={"text": "把水温调高一点"})
-        body = await response.json()
-        assert body["points"] == [[5, 4]]
-
-    async def test_unknown_sentence(self):
-        response = await self.client.post("/api/nlu", json={"text": "今天天气不错"})
-        body = await response.json()
-        assert body["ok"] is False
 
 
 class TestControlApi(WebTestCase):
@@ -136,18 +115,6 @@ class TestHostInfo(unittest.TestCase):
     def test_host_info_has_keys(self):
         info = web._host_info()
         assert "hostname" in info and "ip" in info
-
-
-class TestNluLlmFallback(WebTestCase):
-    async def test_llm_result_is_returned_when_rules_miss(self):
-        intent = nlu.Intent("set", "wash_mode", value=1, label="奶狗洗")
-        with pytest.MonkeyPatch.context() as mp:
-            mp.setattr(web.nlu, "parse_with_llm", lambda text, values: intent)
-            response = await self.client.post("/api/nlu", json={"text": "来个那个"})
-            body = await response.json()
-        assert body["ok"] is True
-        assert body["points"] == [[4, 1]]
-        assert "LLM" in body["reason"]
 
 
 class TestServe(unittest.IsolatedAsyncioTestCase):

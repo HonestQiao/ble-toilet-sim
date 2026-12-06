@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>净界之巅 · 语音控制演示台</title>
+<title>净界之巅 · BLE 调试台</title>
 <style>
 :root {
   --bg: #0F1419;
@@ -298,20 +298,16 @@ footer p { margin: 3px 0; }
 <body>
 
 <div class="head">
-  <h1>净界之巅 · 语音控制演示台</h1>
-  <p>教学用 BLE 外设模拟器：自然语言 → 意图解析 → 协议帧预览 → BLE 下发 → 状态回报。本机不接入任何真实品牌设备。</p>
+  <h1>净界之巅 · BLE 调试台</h1>
+  <p>浏览器里的 BLE 外设调试台：扫描连接 → 手动下发控制帧 → 查看 ACK、状态回报与帧日志。本机不接入任何真实品牌设备。</p>
 </div>
 
 <div class="pipeline" id="pipeline">
-  <div class="stage" data-i="0">自然语言输入</div>
+  <div class="stage" data-i="0">连接设备</div>
   <span class="arrow">→</span>
-  <div class="stage" data-i="1">意图解析</div>
+  <div class="stage" data-i="1">下发控制帧</div>
   <span class="arrow">→</span>
-  <div class="stage" data-i="2">协议帧预览</div>
-  <span class="arrow">→</span>
-  <div class="stage" data-i="3">BLE 下发</div>
-  <span class="arrow">→</span>
-  <div class="stage" data-i="4">状态回报</div>
+  <div class="stage" data-i="2">ACK / 状态回报</div>
 </div>
 
 <main>
@@ -329,33 +325,16 @@ footer p { margin: 3px 0; }
     </section>
 
     <section class="card">
-      <h2>② 自然语言指令</h2>
-      <div class="input-row">
-        <input class="text" id="nlu-input" type="text" placeholder="例如：我有点冷，把水温调高一点" autocomplete="off">
-        <button class="btn primary" id="btn-parse">解析指令</button>
-      </div>
-      <div class="chips" id="example-chips"></div>
-      <div class="result hidden" id="result">
-        <div class="result-label" id="result-label"></div>
-        <div class="result-reason" id="result-reason"></div>
-        <div class="hexbox">
-          <span class="tagline">服务端预览帧</span>
-          <span id="result-hex"></span>
-        </div>
-        <div class="hexbox">
-          <span class="tagline">本页构造帧（下发内容）</span>
-          <span id="result-local-hex"></span>
-        </div>
-        <div class="point-list" id="result-points"></div>
-        <div class="result-actions">
-          <button class="btn primary" id="btn-send" disabled>下发这条指令</button>
-          <span class="result-reason" id="send-hint">需先连接设备</span>
-        </div>
-      </div>
+      <h2>② 控制指令 <span class="tag">点击即下发</span></h2>
+      <div class="btn-grid" id="fallback-grid"></div>
+      <div class="note" id="control-note">未连接时点击只记录帧，不会真正发送。物理事件（入座 / 离座 / 上电 / 断电 / 故障）请在同一实例的 <a href="/" target="_blank" rel="noopener">Web 面板</a> 注入。</div>
     </section>
+  </div>
 
+  <!-- 右栏 -->
+  <div class="col">
     <section class="card">
-      <h2>④ 状态镜像 <span class="tag" id="mirror-tag">等待上报</span></h2>
+      <h2>③ 状态镜像 <span class="tag" id="mirror-tag">等待上报</span></h2>
       <div class="mirror-grid" id="mirror-grid"></div>
       <div class="mini-toilet">
         <div class="mini-stage">
@@ -371,17 +350,9 @@ footer p { margin: 3px 0; }
         </div>
       </div>
     </section>
-  </div>
-
-  <!-- 右栏 -->
-  <div class="col">
-    <section class="card">
-      <h2>⑤ 兜底控制 <span class="tag">解析不出来时手动点</span></h2>
-      <div class="btn-grid" id="fallback-grid"></div>
-    </section>
 
     <section class="card">
-      <h2>⑥ 帧日志 <span class="tag" id="frame-count">0 帧</span></h2>
+      <h2>④ 帧日志 <span class="tag" id="frame-count">0 帧</span></h2>
       <div class="frames" id="frames"></div>
       <div class="result-actions">
         <button class="btn ghost" id="btn-clear-frames">清空帧日志</button>
@@ -446,20 +417,10 @@ footer p { margin: 3px 0; }
     { label: '停洗', addr: CONTROL_ADDR.MODE, value: 0 }
   ];
 
-  var EXAMPLES = [
-    '我有点冷，把水温调高一点',
-    '我要洗一下',
-    '换成女神洗',
-    '水温调到 5 档',
-    '帮我冲一下',
-    '腿有点酸，喷杆往前挪一下'
-  ];
-
   /* ==================== 运行时状态 ==================== */
 
   var ble = { device: null, server: null, writeChar: null, notifyChar: null };
   var sn = 0;
-  var pending = null;      // 待下发的解析结果 {points, hex}
   var mirror = {};         // 地址号 → 数值
   var frameCount = 0;
 
@@ -472,17 +433,7 @@ footer p { margin: 3px 0; }
     connTag: document.getElementById('conn-tag'),
     supportNote: document.getElementById('support-note'),
     secNote: document.getElementById('sec-note'),
-    nluInput: document.getElementById('nlu-input'),
-    btnParse: document.getElementById('btn-parse'),
-    chips: document.getElementById('example-chips'),
-    result: document.getElementById('result'),
-    resultLabel: document.getElementById('result-label'),
-    resultReason: document.getElementById('result-reason'),
-    resultHex: document.getElementById('result-hex'),
-    resultLocalHex: document.getElementById('result-local-hex'),
-    resultPoints: document.getElementById('result-points'),
-    btnSend: document.getElementById('btn-send'),
-    sendHint: document.getElementById('send-hint'),
+    controlNote: document.getElementById('control-note'),
     mirrorGrid: document.getElementById('mirror-grid'),
     mirrorTag: document.getElementById('mirror-tag'),
     miniLid: document.getElementById('mini-lid'),
@@ -804,8 +755,10 @@ footer p { margin: 3px 0; }
     el.connTag.textContent = text;
     el.connDot.className = 'dot ' + cls;
     el.btnDisconnect.disabled = !connected;
-    el.btnSend.disabled = !connected || !pending;
-    el.sendHint.textContent = connected ? '' : '需先连接设备';
+    el.controlNote.innerHTML = (connected
+      ? '已连接，点击按钮立即下发。'
+      : '未连接时点击只记录帧，不会真正发送。请先在①扫描并连接。')
+      + ' 物理事件（入座 / 离座 / 上电 / 断电 / 故障）请在同一实例的 <a href="/" target="_blank" rel="noopener">Web 面板</a> 注入。';
   }
 
   /* ==================== Web Bluetooth ==================== */
@@ -924,7 +877,7 @@ footer p { margin: 3px 0; }
       frame.points.forEach(function (p) { updateMirror(p[0], p[1]); });
     }
     el.mirrorTag.textContent = '已同步';
-    setStage(4);
+    setStage(2);
   }
 
   /**
@@ -954,12 +907,12 @@ footer p { margin: 3px 0; }
   function sendFrame(bytes, desc) {
     if (!ble.writeChar) {
       appendFrame('TX', toHex(bytes), desc + '（未连接，未发送）');
-      el.sendHint.textContent = '未发送：请先点「扫描并连接」选择设备';
+      el.controlNote.innerHTML = '未发送：请先点「扫描并连接」选择设备。';
       return;
     }
     writeBytes(bytes).then(function () {
       appendFrame('TX', toHex(bytes), desc);
-      setStage(3);
+      setStage(1);
     }).catch(function (err) {
       appendFrame('TX', toHex(bytes), desc + '（发送失败：' + (err && err.message ? err.message : '未知错误') + '）');
     });
@@ -974,124 +927,10 @@ footer p { margin: 3px 0; }
     sendFrame(buildControlFrame(points), desc || describePoints(points));
   }
 
-  /* ==================== 意图解析（后端 /api/nlu） ==================== */
+  /* ==================== 交互动画 ==================== */
 
   /**
-   * 调用后端解析自然语言。
-   * @param {string} text
-   * @returns {Promise<Object>}
-   */
-  function askNlu(text) {
-    return fetch('/api/nlu', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: text })
-    }).then(function (res) {
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      return res.json();
-    });
-  }
-
-  /**
-   * 解析指令并展示结果。
-   * @param {string} text
-   */
-  function parseIntent(text) {
-    var q = String(text || '').trim();
-    if (!q) {
-      showResult({ ok: false, reason: '请输入一句话，例如「水温调到 5 档」' });
-      return;
-    }
-
-    setStage(1);
-    el.btnParse.disabled = true;
-
-    askNlu(q).then(function (data) {
-      showResult(data);
-    }).catch(function (err) {
-      showResult({ ok: false, reason: '无法访问后端解析接口：' + (err && err.message ? err.message : '未知错误') + '。请通过 http://<模拟器地址>:8080/client 打开本页。' });
-    }).finally(function () {
-      el.btnParse.disabled = false;
-    });
-  }
-
-  /**
-   * 展示解析结果。
-   * @param {Object} data
-   */
-  function showResult(data) {
-    el.result.classList.remove('hidden');
-    el.result.classList.toggle('fail', !data.ok);
-    el.resultLabel.classList.toggle('fail', !data.ok);
-    el.resultPoints.textContent = '';
-    pending = null;
-
-    if (!data.ok) {
-      el.resultLabel.textContent = '没解析出来';
-      el.resultReason.textContent = data.reason || '未知的解析失败原因';
-      el.resultHex.textContent = '—';
-      el.resultLocalHex.textContent = '—';
-      el.btnSend.disabled = true;
-      el.sendHint.textContent = '试试下面的兜底控制按钮';
-      return;
-    }
-
-    setStage(2);
-    el.resultLabel.textContent = data.label || '(已解析)';
-    el.resultReason.textContent = data.reason || '';
-    el.resultHex.textContent = data.hex || '—';
-
-    var points = (data.points || []).map(function (p) {
-      return [Number(p[0]), Number(p[1])];
-    });
-
-    points.forEach(function (p) {
-      var box = document.createElement('div');
-      box.className = 'point';
-      var a = document.createElement('span');
-      a.className = 'addr';
-      a.textContent = '#' + p[0];
-      var b = document.createElement('b');
-      b.textContent = (ADDRESS_NAMES[p[0]] || '未知地址') + ' = ' + describeValue(p[0], p[1]);
-      box.appendChild(a);
-      box.appendChild(b);
-      el.resultPoints.appendChild(box);
-    });
-
-    var local = buildControlFrame(points);
-    el.resultLocalHex.textContent = toHex(local);
-
-    var serverLen = (data.hex || '').split(/\s+/).filter(Boolean).length;
-    if (serverLen && serverLen !== local.length) {
-      el.resultReason.textContent += '（注意：服务端预览 ' + serverLen + ' 字节，本页构造 ' + local.length + ' 字节，帧长约定待确认）';
-    }
-
-    pending = { points: points, hex: toHex(local) };
-    el.btnSend.disabled = !ble.writeChar;
-    el.sendHint.textContent = ble.writeChar ? '' : '需先连接设备';
-  }
-
-  /* ==================== 交互绑定 ==================== */
-
-  /**
-   * 构建示例句 chips。
-   */
-  function buildExamples() {
-    EXAMPLES.forEach(function (s) {
-      var chip = document.createElement('button');
-      chip.className = 'chip';
-      chip.type = 'button';
-      chip.textContent = s;
-      chip.addEventListener('click', function () {
-        el.nluInput.value = s;
-        parseIntent(s);
-      });
-      el.chips.appendChild(chip);
-    });
-  }
-
-  /**
-   * 构建兜底按钮组。
+   * 构建控制按钮组。
    */
   function buildFallback() {
     FALLBACK_BUTTONS.forEach(function (spec) {
@@ -1110,16 +949,6 @@ footer p { margin: 3px 0; }
   function bindEvents() {
     el.btnScan.addEventListener('click', scanAndConnect);
     el.btnDisconnect.addEventListener('click', disconnect);
-
-    el.btnParse.addEventListener('click', function () { parseIntent(el.nluInput.value); });
-    el.nluInput.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Enter') parseIntent(el.nluInput.value);
-    });
-
-    el.btnSend.addEventListener('click', function () {
-      if (!pending) return;
-      sendPoints(pending.points, describePoints(pending.points));
-    });
 
     el.btnClearFrames.addEventListener('click', function () {
       el.frames.textContent = '';
@@ -1160,7 +989,6 @@ footer p { margin: 3px 0; }
 
   /* ==================== 启动 ==================== */
 
-  buildExamples();
   buildFallback();
   bindEvents();
   renderMirror();

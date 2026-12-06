@@ -103,7 +103,7 @@ class TestWashInterlock:
     def test_unseated_wash_rejected_but_value_written(self):
         state, ack, effect = _apply(device.ToiletState.initial(), [(WASH_MODE, 1)])
         assert ack == ((WASH_MODE, 0),)
-        assert state.values[WASH_MODE] == 1     # 用户意图落库
+        assert state.values[WASH_MODE] == 1     # 选择值落库
         assert state.values[WORK_STATE] == 0   # 但没开始洗
         assert dict(effect.report) == {WASH_MODE: 1}
         assert effect.timers == ()

@@ -112,7 +112,7 @@ macOS 的 CoreBluetooth 没有这个能力，名字固定走 scan response。
 
 ---
 
-## 6. 访问 Web 面板与 H5 演示端
+## 6. 访问 Web 面板与 H5 调试台
 
 ### 6.1 同一局域网
 
@@ -165,7 +165,7 @@ ssh -L 8080:localhost:8080 <用户名>@<设备IP>
 | `--mgmt-adv` 报权限不足 | 用 `sudo` 或 `setcap cap_net_admin+ep` |
 | macOS 上从 ssh 启动拿不到蓝牙 | CoreBluetooth 需要 GUI 会话权限（TCC）；请在本地终端启动 |
 | H5 页面提示不是 secure context | 用 `localhost` 转发或启用 HTTPS，见 §6 |
-| H5 扫描不到设备 | 确认广播名以 `JJZD:` 开头；Chrome 的扫描过滤是 `namePrefix` |
+| H5 扫描不到设备 | 确认广播名以 `JJZD:` 开头，或直接用服务 UUID 过滤；macOS 的系统缓存名可能与广播名不同 |
 
 ---
 
