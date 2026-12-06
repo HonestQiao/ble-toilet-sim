@@ -118,6 +118,10 @@ macOS 的 CoreBluetooth 没有这个能力，名字固定走 scan response。
 
 浏览器打开 `http://<设备IP>:8080/`（调试面板）与 `http://<设备IP>:8080/client`（H5）。
 
+> ⚠️ 面板（`/`）与 H5（`/client`）必须由**同一个实例**提供：两者共享同一个模拟器、
+> 同一套 BLE 广播和日志，面板点“入座”H5 立刻能收到上报，H5 下发的控制也会出现在面板日志里。
+> `--no-ble` 只适合单独调 Web 界面，它运行的是另一个模拟器，**不会与 BLE 实例同步**。
+
 ### 6.2 H5 需要 secure context
 
 Web Bluetooth 只允许 `https://` 或 `http://localhost` 的页面调用。两条路：
