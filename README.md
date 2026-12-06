@@ -1,5 +1,8 @@
 # 净界之巅 · BLE 智能马桶模拟器
 
+![tests](https://github.com/HonestQiao/ble-toilet-sim/actions/workflows/ci.yml/badge.svg)
+![MIT](https://img.shields.io/badge/license-MIT-blue.svg)
+
 ![圆屏语音设备待机界面](docs/images/ui-idle.png)
 
 > 用一块巴掌大的 Linux 板子模拟智能马桶的 BLE 外设，
