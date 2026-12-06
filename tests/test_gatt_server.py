@@ -306,6 +306,60 @@ class TestPolling(unittest.IsolatedAsyncioTestCase):
             await server.ensure_advertising()   # 不抛异常即通过
 
 
+class TestMgmtAdvertisingMode(unittest.IsolatedAsyncioTestCase):
+    class FakeApp:
+        def __init__(self):
+            self.stopped = 0
+            self.started = 0
+
+        async def stop_advertising(self, adapter):
+            self.stopped += 1
+
+        async def is_advertising(self, adapter):
+            return False
+
+        async def start_advertising(self, adapter):
+            self.started += 1
+
+    async def test_start_stops_bluez_advertising_then_registers_mgmt(self):
+        from toilet_sim import mgmt_adv
+
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(gatt_server, "BlessServer", FullBlessServer)
+            mp.setattr(gatt_server.sys, "platform", "linux")
+            calls = []
+            mp.setattr(mgmt_adv, "add_name_advertisement",
+                       lambda index, name, force=False: calls.append((index, name, force)))
+            server = gatt_server.GattServer(FakeSim(), name="JJZD:ABC", use_mgmt_adv=True)
+            app = self.FakeApp()
+            server.server.app = app
+            server.server.adapter = "hci0"
+
+            await server.start()
+
+        assert app.stopped == 1
+        assert calls == [(0, "JJZD:ABC", True)]
+
+    async def test_ensure_advertising_keeps_mgmt_only(self):
+        from toilet_sim import mgmt_adv
+
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(gatt_server, "BlessServer", FullBlessServer)
+            mp.setattr(gatt_server.sys, "platform", "linux")
+            calls = []
+            mp.setattr(mgmt_adv, "add_name_advertisement",
+                       lambda index, name, force=False: calls.append((index, name, force)))
+            server = gatt_server.GattServer(FakeSim(), name="JJZD:ABC", use_mgmt_adv=True)
+            app = self.FakeApp()
+            server.server.app = app
+            server.server.adapter = "hci0"
+
+            await server.ensure_advertising()
+
+        assert calls == [(0, "JJZD:ABC", False)]
+        assert app.started == 0   # 不能重启 BlueZ 广播，否则会覆盖 MGMT 数据
+
+
 class TestMgmtHooks(unittest.TestCase):
     def test_mgmt_index_from_adapter_hint(self):
         with pytest.MonkeyPatch.context() as mp:

@@ -268,8 +268,8 @@ ble-toilet-sim/
 ├── web/client.html       H5 演示端（Web Bluetooth）
 ├── tools/                自检脚本 / 证书 / 界面图合成
 ├── examples/host_demo.py 最小主机端
-├── tests/                272 个测试，覆盖率 ~93%
-└── docs/                 协议、硬件、素材、文章
+├── tests/                274 个测试，覆盖率 ~93%
+└── docs/                 协议、硬件、素材、图片
 ```
 
 核心运行模型：**BLE / Web / 定时器事件同权进入队列 → 单写者串行处理 →

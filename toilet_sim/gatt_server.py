@@ -91,7 +91,7 @@ class GattServer:
         LOGGER.info("BLE 外设已启动: name=%s service=%s",
                     self.name, self.service_uuid)
         if self.use_mgmt_adv:
-            self._start_name_in_adv()
+            await self._switch_to_mgmt_advertising()
 
     def _mgmt_index(self) -> int:
         """MGMT 命令用的适配器索引：从适配器 hint 的 hciN 后缀解析。"""
@@ -113,6 +113,25 @@ class GattServer:
                                             force=True)
         except Exception:
             LOGGER.exception("MGMT 名字进广播包注册失败（不影响主广播）")
+
+    async def _switch_to_mgmt_advertising(self) -> None:
+        """名字进 ADV 包本体：先停 BlueZ 广播，再注册 MGMT 广播。
+
+        两套广播并存时，BlueZ 已设置的 ADV 数据可能覆盖 MGMT 实例的数据，
+        扫不到名字；先停 BlueZ 广播，确保 MGMT 实例的数据生效。
+        GATT 服务仍由 bless 注册，停的只是广播。
+        """
+        app = getattr(self.server, "app", None)
+        adapter = getattr(self.server, "adapter", None)
+        if app is None or adapter is None:
+            LOGGER.warning("bless 内部对象不可用，无法停用 BlueZ 广播")
+        else:
+            try:
+                await app.stop_advertising(adapter)
+                LOGGER.info("已停用 BlueZ 广播，改用 MGMT 广播承载设备名")
+            except Exception:
+                LOGGER.exception("停用 BlueZ 广播失败（MGMT 广播仍会尝试注册）")
+        self._start_name_in_adv()
 
     def _stop_name_in_adv(self) -> None:
         if not self.use_mgmt_adv or not sys.platform.startswith("linux"):
@@ -147,7 +166,9 @@ class GattServer:
         if not sys.platform.startswith("linux"):
             return
         if self.use_mgmt_adv:
+            # MGMT 模式只维护自己的广播；重启 BlueZ 广播可能覆盖 ADV 数据
             self._ensure_name_in_adv()
+            return
         app = getattr(self.server, "app", None)
         adapter = getattr(self.server, "adapter", None)
         if app is None or adapter is None:

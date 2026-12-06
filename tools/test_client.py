@@ -27,6 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from toilet_sim import protocol  # noqa: E402
 
+SERVICE_UUID = "0000f1d0-0000-1000-8000-00805f9b34fb"
 WRITE_UUID = "0000f1d1-0000-1000-8000-00805f9b34fb"
 NOTIFY_UUID = "0000f1d2-0000-1000-8000-00805f9b34fb"
 NAME_PREFIX = "JJZD:"
@@ -179,11 +180,21 @@ async def pick_device(address: str | None, timeout: float):
     if address:
         return address
     print(f"扫描 {NAME_PREFIX}* 设备（{timeout:.0f}s）…")
-    devices = await BleakScanner.discover(timeout=timeout)
-    for device in devices:
-        if (device.name or "").startswith(NAME_PREFIX):
-            print(f"发现 {device.name} ({device.address})")
-            return device
+    found: list[tuple] = []
+
+    def on_detect(device, adv) -> None:
+        # macOS 的 device.name 是系统缓存名，真实广播名在 adv.local_name
+        name = adv.local_name or device.name or ""
+        uuids = {str(uuid).lower() for uuid in (adv.service_uuids or [])}
+        if name.startswith(NAME_PREFIX) or SERVICE_UUID in uuids:
+            found.append((device, name))
+
+    async with BleakScanner(detection_callback=on_detect):
+        await asyncio.sleep(timeout)
+    if found:
+        device, name = found[0]
+        print(f"发现 {name or '(未命名)'} ({device.address})")
+        return device
     return None
 
 
